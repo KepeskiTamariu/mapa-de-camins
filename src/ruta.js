@@ -54,6 +54,59 @@ const Ruta = (() => {
     return !t.surface && !t.sac_scale && !t.trail_visibility;
   }
 
+  const FIRME_BUENO = /^(asphalt|paved|concrete|paving_stones|compacted|fine_gravel|gravel|sett)$/;
+  const RUTA_BICI = ['bicycle_icn', 'bicycle_ncn', 'bicycle_rcn', 'bicycle_lcn', 'bicycle_mtb', 'mtb_', 'mtb_lcn', 'mtb_mtb', 'mtb_ncn', 'mtb_rcn'];
+  const RUTA_PIE = ['hiking_iwn', 'hiking_nwn', 'hiking_rwn', 'hiking_lwn'];
+  const BARRERA = /^(gate|lift_gate|swing_gate|chain|door|fence|yes|debris|log|fallen_tree|rope|barrier|bar)$/;
+
+  // Cuánto se puede fiar uno de poder pasar por aquí: 2 alta, 1 media, 0 baja.
+  // Sin datos es siempre baja. Se guarda el motivo para enseñarlo.
+  function confianza(t, nodo = {}, modo = 'pie') {
+    const h = t.highway || '';
+    const senal = (modo === 'bici' ? RUTA_BICI : RUTA_PIE).some(r => t['route_' + r] === 'yes');
+    const permiso = PERMITIDO.test((modo === 'bici' ? t.bicycle : t.foot) || '');
+    const ruta = modo === 'bici' ? 'ruta de bici señalizada' : 'ruta señalizada';
+    let nivel, motivo;
+    const pon = (n, m) => { nivel = n; motivo = m; };
+    const visible = /^(good|excellent)$/.test(t.trail_visibility || '');
+
+    if (t.informal === 'yes') pon(0, 'Paso no oficial');
+    else if (/^(bad|horrible|no)$/.test(t.trail_visibility || '')) pon(0, 'Sendero que se ve mal');
+    else if (/^(horrible|very_horrible|impassable)$/.test(t.smoothness || '')) pon(0, 'Firme en muy mal estado');
+    else if (h === 'track') {
+      const g = t.tracktype, firme = t.surface || t.smoothness;
+      if (g === 'grade5' || g === 'grade4') pon(senal ? 1 : 0, 'Pista de firme blando o irregular' + (senal ? ', pero ' + ruta : ''));
+      else if (g === 'grade1' || g === 'grade2') pon(2, 'Pista en buen estado según el mapa' + (senal ? ' y ' + ruta : ''));
+      else if (g === 'grade3' || firme) pon(senal ? 2 : 1, 'Pista con el firme descrito' + (senal ? ' y ' + ruta : ', sin señalizar'));
+      else if (senal) pon(1, `Pista en ${ruta}, sin datos de su estado`);
+      else pon(0, 'Pista sin datos de su estado ni señalización');
+    } else if (h === 'path' || h === 'bridleway') {
+      const datos = t.surface || t.sac_scale || visible || t.trail_visibility || t.smoothness || (modo === 'bici' && t['mtb:scale']);
+      if (modo === 'bici' && dudoso(t, modo)) pon(0, 'No consta que el sendero sea apto para bici');
+      else if (senal && datos) pon(2, `Sendero en ${ruta} y con datos`);
+      else if (senal) pon(1, `Sendero en ${ruta}, sin datos de su estado`);
+      else if (datos || permiso) pon(1, 'Sendero con algún dato, sin señalizar');
+      else pon(0, 'Sendero sin datos ni señalización');
+      if (nivel === 2 && t.sac_scale === 'mountain_hiking') pon(1, 'Sendero de montaña: puede ser empinado o irregular');
+    } else if (h === 'service') {
+      if (permiso || t.access === 'yes') pon(2, 'Vía de acceso con el paso permitido');
+      else pon(1, 'Vía de acceso: podría ser de una finca');
+    } else if (h === 'footway' || h === 'cycleway' || h === 'steps') {
+      if (t.surface || permiso || senal) pon(2, h === 'cycleway' ? 'Carril bici' : 'Paso peatonal');
+      else pon(1, (h === 'cycleway' ? 'Carril bici' : h === 'steps' ? 'Escaleras' : 'Paso peatonal') + ' sin más datos');
+    } else if (h === 'unclassified' && SIN_ASFALTO.test(t.surface || '')) pon(1, 'Camino rural sin asfaltar');
+    else if (h) pon(2, CON_TRAFICO.test(h) || h === 'unclassified' || h === 'road' ? 'Carretera' : 'Calle');
+    else pon(0, 'Sin datos');
+
+    const rebaja = m => { if (nivel === 2) { nivel = 1; motivo = m; } else motivo += '. ' + m; };
+    const acceso = (modo === 'bici' ? t.bicycle : t.foot) || t.access;
+    if (acceso === 'permissive') rebaja('El propietario deja pasar, pero puede cambiar');
+    if (modo === 'bici' && t.bicycle === 'dismount') rebaja('Hay que bajarse de la bici');
+    const pasoLibre = PERMITIDO.test((modo === 'bici' ? nodo.bicycle : nodo.foot) || nodo.access || '') || nodo.access === 'yes' || (modo === 'bici' ? nodo.bicycle : nodo.foot) === 'yes';
+    if (BARRERA.test(nodo.barrier || '') && !pasoLibre) rebaja('Hay una puerta o barrera que podría estar cerrada');
+    return { nivel, motivo };
+  }
+
   // Cada fila de "messages" describe el tramo que TERMINA en su coordenada.
   function interpretar(geojson, modo = 'pie') {
     const f = geojson.features[0];
@@ -67,9 +120,10 @@ const Ruta = (() => {
 
     const tramos = [];
     const metros = { camino: 0, calle: 0, tranquila: 0, trafico: 0 };
-    let desde = 0, cortado = false, metrosDudosos = 0, desmontar = 0;
+    let desde = 0, cortado = false, desmontar = 0, km = 0;
+    const partes = [], metrosConf = [0, 0, 0];
     filas.forEach((fila, n) => {
-      const via = etiquetas(fila[cVia]);
+      const via = etiquetas(fila[cVia]), nodo = etiquetas(fila[cNodo]);
       const meta = (+fila[cLat]) + ',' + (+fila[cLon]);
       let hasta = desde + 1;
       while (hasta < coords.length && clave(...coords[hasta]) !== meta) hasta++;
@@ -77,23 +131,51 @@ const Ruta = (() => {
       if (hasta >= coords.length) throw new Error('La ruta recibida no se puede interpretar');
       const tp = tipo(via);
       metros[tp] += +fila[cDist];
-      if (dudoso(via, modo)) metrosDudosos += +fila[cDist];
       if (modo === 'bici' && via.bicycle === 'dismount') desmontar += +fila[cDist];
-      if (prohibido(via, modo) || prohibido(etiquetas(fila[cNodo]), modo)) cortado = true;
+      if (prohibido(via, modo) || prohibido(nodo, modo)) cortado = true;
       const puntos = coords.slice(desde, hasta + 1);
       const ultimo = tramos[tramos.length - 1];
       if (ultimo && ultimo.tipo === tp) ultimo.puntos.push(...puntos.slice(1));
       else tramos.push({ tipo: tp, puntos });
+      // Una puerta solo afecta al último trocito, no a todo el tramo que llega hasta ella.
+      const total = +fila[cDist], sinPuerta = confianza(via, {}, modo), conPuerta = confianza(via, nodo, modo);
+      const cola = conPuerta.motivo !== sinPuerta.motivo && puntos.length > 2 ? Math.min(total, metrosEntre(...puntos.slice(-2))) : 0;
+      const trozos = cola ? [[sinPuerta, puntos.slice(0, -1), total - cola], [conPuerta, puntos.slice(-2), cola]] : [[conPuerta, puntos, total]];
+      for (const [conf, pts, m] of trozos) {
+        metrosConf[conf.nivel] += m;
+        const previa = partes[partes.length - 1];
+        if (previa && previa.nivel === conf.nivel && previa.tipo === tp && previa.motivo === conf.motivo) {
+          previa.puntos.push(...pts.slice(1));
+          previa.metros += m;
+        } else partes.push({ ...conf, tipo: tp, puntos: pts.slice(), metros: m, inicio: km });
+        km += m;
+      }
       desde = hasta;
     });
 
     return {
-      coords, tramos, metros, prohibida: cortado, dudosos: metrosDudosos, desmontar,
+      coords, tramos, metros, partes, confianza: metrosConf, prohibida: cortado, desmontar,
       distancia: +p['track-length'],
       subida: +p['filtered ascend'],
       segundos: +p['total-time'],
       carretera: metros.tranquila + metros.trafico
     };
+  }
+
+  // Junta partes seguidas del mismo nivel, con sus motivos de más a menos largo.
+  function porRevisar(ruta, nivel) {
+    const grupos = [];
+    let previo = -1;
+    ruta.partes.forEach((p, i) => {
+      if (p.nivel !== nivel) return;
+      let g = grupos[grupos.length - 1];
+      if (!g || previo !== i - 1) grupos.push(g = { inicio: p.inicio, metros: 0, puntos: [], motivos: new Map() });
+      g.metros += p.metros;
+      g.puntos.push(...p.puntos);
+      g.motivos.set(p.motivo, (g.motivos.get(p.motivo) || 0) + p.metros);
+      previo = i;
+    });
+    return grupos.map(g => ({ ...g, motivos: [...g.motivos].sort((a, b) => b[1] - a[1]).map(x => x[0]) }));
   }
 
   // Parte del recorrido de "a" que también está en "b" (0 a 1).
@@ -171,9 +253,9 @@ const Ruta = (() => {
   function explicarError(texto) {
     const t = (texto || '').toLowerCase();
     if (/position not mapped/.test(t))
-      return { tipo: 'sin-camino', texto: 'Uno de los dos puntos no tiene cerca ningún camino por el que se pueda pasar. Muévelo hacia un camino o una calle.' };
+      return { tipo: 'sin-camino', texto: 'Alguno de los puntos no tiene cerca ningún camino por el que se pueda pasar. Muévelo hacia un camino o una calle.' };
     if (/island|no track found/.test(t))
-      return { tipo: 'sin-ruta', texto: 'No hay ninguna ruta posible entre A y B sin pasar por tramos prohibidos, privados o demasiado difíciles, o falta algún camino en el mapa. Prueba a mover un punto.' };
+      return { tipo: 'sin-ruta', texto: 'No hay ninguna ruta posible entre los puntos sin pasar por tramos prohibidos, privados o demasiado difíciles, o falta algún camino en el mapa. Prueba a mover un punto.' };
     if (/profile/.test(t))
       return { tipo: 'perfil', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
     if (/watchdog|timeout|killed/.test(t))
@@ -181,6 +263,6 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, explicarError };
+  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;

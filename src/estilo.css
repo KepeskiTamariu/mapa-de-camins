@@ -16,7 +16,7 @@ button:hover { background: #f1f4f6; }
 button:disabled { opacity: .5; cursor: wait; }
 :focus-visible { outline: 3px solid #7fb0f5; outline-offset: 1px; }
 .texto { border: 0; min-height: 40px; padding: 0 6px; color: var(--azul); }
-.fila { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 6px; align-items: center; margin: 0 0 8px; }
+.fila { display: grid; grid-template-columns: 28px 1fr auto; gap: 6px; align-items: center; margin: 0 0 8px; }
 .letra { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; background: var(--tinta); }
 .letra.b { background: var(--azul); }
 .fila input { width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid #a9b3bd; border-radius: 8px; }
@@ -57,7 +57,26 @@ button:disabled { opacity: .5; cursor: wait; }
 .pin span { width: 34px; height: 34px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--tinta); color: #fff; font: 700 16px system-ui, sans-serif; box-shadow: 0 1px 5px #0007; }
 .pin b { transform: rotate(45deg); }
 .pin-B span { background: var(--azul); }
+.botones { display: flex; gap: 5px; }
+.letra.parada, .pin-parada span { background: #a14a00; }
+.fila.activa input { border-color: var(--azul); box-shadow: 0 0 0 1px var(--azul); }
+.acciones { display: flex; flex-wrap: wrap; gap: 0 14px; margin-left: 28px; }
+.vistas { margin: 14px 0 4px; }
+.foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
+.barra { display: flex; height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; }
+.barra i { flex: 0 0 0; }
+.raya.discontinua { background: repeating-linear-gradient(90deg, #7a1fa2 0 7px, #0000 7px 10px); }
+h2 { font-size: 16px; margin: 16px 0 4px; }
+.revisar { list-style: none; margin: 0; padding: 0; }
+.revisar button { width: 100%; text-align: left; border-width: 0 0 1px; border-radius: 0; padding: 8px 4px; }
+.revisar small { display: block; color: var(--suave); font-size: 14px; }
+summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+summary::before { content: "›"; width: 18px; font-size: 20px; }
+details[open] summary::before { transform: rotate(90deg); }
+.leaflet-popup-content { font: 15px/1.4 system-ui, sans-serif; }
+.leaflet-popup-content p { margin: 4px 0 0; }
 @media (max-width: 759px) {
+  .foto { bottom: 42px; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   .zona-mapa { order: -1; flex: 1 1 50%; }
   .panel { flex: 0 1 auto; max-height: 52dvh; border: 0; border-top: 1px solid var(--linea); padding: 10px 14px; }

@@ -51,3 +51,31 @@ test('permisos de bici separados de los de a pie', () => {
   assert.ok(Ruta.dudoso({ highway: 'path' }, 'bici'));
   assert.ok(!Ruta.dudoso({ highway: 'path', 'mtb:scale': '1' }, 'bici'));
 });
+
+test('confianza: sin datos es baja, y se explica', () => {
+  const c = (t, n, m) => Ruta.confianza(t, n, m).nivel;
+  assert.equal(c({ highway: 'track' }), 0);
+  assert.equal(c({ highway: 'path' }), 0);
+  assert.equal(c({}), 0);
+  assert.equal(c({ highway: 'track', tracktype: 'grade2' }), 2);
+  assert.equal(c({ highway: 'path', route_hiking_lwn: 'yes' }), 1);
+  assert.equal(c({ highway: 'path', route_hiking_lwn: 'yes', surface: 'ground' }), 2);
+  assert.equal(c({ highway: 'path', route_hiking_lwn: 'yes', surface: 'ground' }, {}, 'bici'), 0);
+  assert.equal(c({ highway: 'track', tracktype: 'grade1' }, { barrier: 'gate' }), 1);
+  assert.equal(c({ highway: 'track', tracktype: 'grade1' }, { barrier: 'gate', foot: 'yes' }), 2);
+  assert.ok(Ruta.confianza({ highway: 'track' }).motivo);
+});
+test('agrupa los tramos por revisar', () => {
+  const r = Ruta.interpretar(geo([['2001000', '42000000', '80', 'highway=track', ''], ['2002000', '42000000', '80', 'highway=path', ''], ['2003000', '42000000', '90', 'highway=residential', '']]));
+  const g = Ruta.porRevisar(r, 0);
+  assert.equal(g.length, 1);
+  assert.equal(g[0].metros, 160);
+  assert.equal(g[0].motivos.length, 2);
+  assert.deepEqual(r.confianza, [160, 0, 90]);
+});
+
+test('una puerta solo rebaja el final del tramo', () => {
+  const r = Ruta.interpretar(geo([['2003000', '42000000', '250', 'highway=track tracktype=grade1', 'barrier=gate']]));
+  assert.deepEqual(r.partes.map(p => p.nivel), [2, 1]);
+  assert.ok(r.confianza[1] < 100);
+});

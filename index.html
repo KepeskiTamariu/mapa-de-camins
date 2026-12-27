@@ -685,7 +685,7 @@ button:hover { background: #f1f4f6; }
 button:disabled { opacity: .5; cursor: wait; }
 :focus-visible { outline: 3px solid #7fb0f5; outline-offset: 1px; }
 .texto { border: 0; min-height: 40px; padding: 0 6px; color: var(--azul); }
-.fila { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 6px; align-items: center; margin: 0 0 8px; }
+.fila { display: grid; grid-template-columns: 28px 1fr auto; gap: 6px; align-items: center; margin: 0 0 8px; }
 .letra { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; background: var(--tinta); }
 .letra.b { background: var(--azul); }
 .fila input { width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid #a9b3bd; border-radius: 8px; }
@@ -726,7 +726,26 @@ button:disabled { opacity: .5; cursor: wait; }
 .pin span { width: 34px; height: 34px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--tinta); color: #fff; font: 700 16px system-ui, sans-serif; box-shadow: 0 1px 5px #0007; }
 .pin b { transform: rotate(45deg); }
 .pin-B span { background: var(--azul); }
+.botones { display: flex; gap: 5px; }
+.letra.parada, .pin-parada span { background: #a14a00; }
+.fila.activa input { border-color: var(--azul); box-shadow: 0 0 0 1px var(--azul); }
+.acciones { display: flex; flex-wrap: wrap; gap: 0 14px; margin-left: 28px; }
+.vistas { margin: 14px 0 4px; }
+.foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
+.barra { display: flex; height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; }
+.barra i { flex: 0 0 0; }
+.raya.discontinua { background: repeating-linear-gradient(90deg, #7a1fa2 0 7px, #0000 7px 10px); }
+h2 { font-size: 16px; margin: 16px 0 4px; }
+.revisar { list-style: none; margin: 0; padding: 0; }
+.revisar button { width: 100%; text-align: left; border-width: 0 0 1px; border-radius: 0; padding: 8px 4px; }
+.revisar small { display: block; color: var(--suave); font-size: 14px; }
+summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+summary::before { content: "›"; width: 18px; font-size: 20px; }
+details[open] summary::before { transform: rotate(90deg); }
+.leaflet-popup-content { font: 15px/1.4 system-ui, sans-serif; }
+.leaflet-popup-content p { margin: 4px 0 0; }
 @media (max-width: 759px) {
+  .foto { bottom: 42px; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   .zona-mapa { order: -1; flex: 1 1 50%; }
   .panel { flex: 0 1 auto; max-height: 52dvh; border: 0; border-top: 1px solid var(--linea); padding: 10px 14px; }
@@ -743,20 +762,12 @@ button:disabled { opacity: .5; cursor: wait; }
     <button id="modo-pie" type="button" aria-pressed="true">A pie</button>
     <button id="modo-bici" type="button" aria-pressed="false">En bici</button>
   </div>
-  <form id="form-A" class="fila" role="search">
-    <span class="letra">A</span>
-    <input id="texto-A" type="text" aria-label="Salida" placeholder="Salida" autocomplete="off" enterkeyhint="search">
-    <button class="icono" type="submit" aria-label="Buscar la salida" title="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
-    <button id="tocar-A" class="icono" type="button" aria-pressed="false" aria-label="Elegir la salida en el mapa" title="Elegir en el mapa"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
-  </form>
-  <ul id="lista-A" class="lista" aria-live="polite"></ul>
-  <form id="form-B" class="fila" role="search">
-    <span class="letra b">B</span>
-    <input id="texto-B" type="text" aria-label="Llegada" placeholder="Llegada" autocomplete="off" enterkeyhint="search">
-    <button class="icono" type="submit" aria-label="Buscar la llegada" title="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
-    <button id="tocar-B" class="icono" type="button" aria-pressed="false" aria-label="Elegir la llegada en el mapa" title="Elegir en el mapa"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
-  </form>
-  <ul id="lista-B" class="lista" aria-live="polite"></ul>
+  <div id="puntos"></div>
+  <div class="acciones">
+    <button id="anadir" class="texto" type="button">Añadir parada</button>
+    <button id="volver" class="texto" type="button" hidden>Acabar en la salida</button>
+    <button id="intercambiar" class="texto" type="button" hidden>Invertir recorrido</button>
+  </div>
   <div class="rodeo">
     <label for="rodeo">Rodeo que acepto para evitar carretera</label>
     <input id="rodeo" type="range" min="0" max="100" step="10" value="30">
@@ -769,20 +780,38 @@ button:disabled { opacity: .5; cursor: wait; }
     <ul id="avisos" class="avisos"></ul>
     <div id="opciones" class="opciones"></div>
     <p id="nota-opciones" class="nota"></p>
+    <div class="modos vistas" role="group" aria-label="Qué colores ver en el mapa">
+      <button id="vista-carretera" type="button" aria-pressed="true">Carretera</button>
+      <button id="vista-confianza" type="button" aria-pressed="false">Confianza</button>
+    </div>
+    <div id="panel-carretera">
     <table class="leyenda"><tbody>
       <tr><td><span class="raya" style="background:#b3001b"></span>Carretera con posible tráfico</td><td id="d-trafico"></td></tr>
       <tr><td><span class="raya" style="background:#ff6a55"></span>Carretera posiblemente tranquila</td><td id="d-tranquila"></td></tr>
       <tr><td><span class="raya" style="background:#5d6673"></span>Calle o acceso</td><td id="d-calle"></td></tr>
       <tr><td><span class="raya" style="background:#1b5fc4"></span>Camino, pista o sendero</td><td id="d-camino"></td></tr>
     </tbody></table>
-    <button id="intercambiar" type="button" style="margin-top:12px">Cambiar A por B</button>
+    </div>
+    <div id="panel-confianza" hidden>
+      <div class="barra" aria-hidden="true"><i id="b-2" style="background:#14804a"></i><i id="b-1" style="background:#d07a00"></i><i id="b-0" style="background:#7a1fa2"></i></div>
+      <table class="leyenda"><tbody>
+        <tr><td><span class="raya" style="background:#14804a"></span>Alta: varios datos la apoyan</td><td id="c-2"></td></tr>
+        <tr><td><span class="raya" style="background:#d07a00"></span>Media: falta algún dato</td><td id="c-1"></td></tr>
+        <tr><td><span class="raya discontinua"></span>Baja: sin datos o con pegas</td><td id="c-0"></td></tr>
+      </tbody></table>
+      <h2>Tramos de confianza baja</h2>
+      <p id="sin-baja" class="nota">No hay ninguno en esta ruta.</p>
+      <ul id="revisar-baja" class="revisar"></ul>
+      <details id="mas-media"><summary>Tramos de confianza media</summary><ul id="revisar-media" class="revisar"></ul></details>
+      <p class="nota">Toca un tramo para verlo en la foto aérea, entre dos puntos amarillos. La foto puede no ser reciente y los árboles tapan caminos. La confianza sale de los datos de OpenStreetMap: ni la alta garantiza que se pueda pasar.</p>
+    </div>
   </section>
   <div class="pie">
     <p>Versión de prueba. Los tiempos son aproximados y sin paradas. Todavía no avisa de rieras, cruces de carreteras rápidas ni de la noche.</p>
-    <p>No guarda tus ubicaciones. Para calcular la ruta envía A y B a BRouter, y lo que buscas a OpenStreetMap.</p>
+    <p>No guarda tus ubicaciones. Para calcular la ruta envía los puntos a BRouter, y lo que buscas a OpenStreetMap.</p>
   </div>
 </main>
-<div class="zona-mapa"><div id="mapa"></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
+<div class="zona-mapa"><div id="mapa"></div><button id="foto" class="foto" type="button">Ver foto aérea</button><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
 <script id="perfil-pie" type="text/plain"># Perfil a pie de Mapa de camins para BRouter.
 # Orden de preferencia: camino fiable > camino rural > carretera tranquila > sendero dudoso > carretera con trafico.
 # 10000 = prohibido.
@@ -822,7 +851,12 @@ assign doubtful
   else and surface= and sac_scale= trail_visibility=
 
 # Solo para que BRouter devuelva estos datos junto a la ruta.
-assign info or tracktype= or smoothness= or ford= or motorroad= estimated_traffic_class=
+assign info or informal= or tracktype= or smoothness= or ford= or motorroad= estimated_traffic_class=
+
+# Pista sin ningun dato de estado ni senalizacion.
+assign sindatos
+  if markedroute then false
+  else and tracktype= and surface= smoothness=
 
 # Coste de cada via segun el nivel. Un sendero dudoso siempre cuesta mas que una carretera tranquila.
 assign ctranquila
@@ -844,7 +878,7 @@ assign costfactor
   else if motorroad=yes then 10000
   else if highway=path then ( if doubtful then cdudoso else 1.0 )
   else if highway=footway|pedestrian|bridleway|steps then 1.05
-  else if highway=track then ( if tracktype=grade5 then 1.25 else 1.0 )
+  else if highway=track then ( if tracktype=grade5 then 1.25 else if sindatos then 1.3 else 1.0 )
   else if highway=cycleway then 1.1
   else if highway=living_street|residential|service then ccalle
   else if highway=unclassified|road then ( if surface=unpaved|gravel|ground|dirt|compacted|fine_gravel|earth then 1.1 else ctranquila )
@@ -918,13 +952,18 @@ assign doubtful
   else if mtb:scale= then true
   else false
 
-assign info or tracktype= or smoothness= or ford= or motorroad= or estimated_traffic_class= surface=
+assign rutabici
+  or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes or route_bicycle_lcn=yes
+  or route_bicycle_mtb=yes or route_mtb_=yes or route_mtb_lcn=yes or route_mtb_mtb=yes or route_mtb_ncn=yes route_mtb_rcn=yes
+
+assign info or informal= or tracktype= or smoothness= or ford= or motorroad= or estimated_traffic_class= surface=
 
 # Cuanto frena el firme.
 assign firme
   if highway=track then
     ( if tracktype=grade1 then 1.0 else if tracktype=grade2 then 1.1 else if tracktype=grade3 then 1.25
-      else if tracktype=grade4 then 1.5 else if tracktype=grade5 then 2.0 else 1.25 )
+      else if tracktype=grade4 then 1.5 else if tracktype=grade5 then 2.0
+      else if ( or rutabici not and surface= smoothness= ) then 1.25 else 1.4 )
   else if highway=path then 1.4
   else 1.0
 
@@ -1032,6 +1071,59 @@ const Ruta = (() => {
     return !t.surface && !t.sac_scale && !t.trail_visibility;
   }
 
+  const FIRME_BUENO = /^(asphalt|paved|concrete|paving_stones|compacted|fine_gravel|gravel|sett)$/;
+  const RUTA_BICI = ['bicycle_icn', 'bicycle_ncn', 'bicycle_rcn', 'bicycle_lcn', 'bicycle_mtb', 'mtb_', 'mtb_lcn', 'mtb_mtb', 'mtb_ncn', 'mtb_rcn'];
+  const RUTA_PIE = ['hiking_iwn', 'hiking_nwn', 'hiking_rwn', 'hiking_lwn'];
+  const BARRERA = /^(gate|lift_gate|swing_gate|chain|door|fence|yes|debris|log|fallen_tree|rope|barrier|bar)$/;
+
+  // Cuánto se puede fiar uno de poder pasar por aquí: 2 alta, 1 media, 0 baja.
+  // Sin datos es siempre baja. Se guarda el motivo para enseñarlo.
+  function confianza(t, nodo = {}, modo = 'pie') {
+    const h = t.highway || '';
+    const senal = (modo === 'bici' ? RUTA_BICI : RUTA_PIE).some(r => t['route_' + r] === 'yes');
+    const permiso = PERMITIDO.test((modo === 'bici' ? t.bicycle : t.foot) || '');
+    const ruta = modo === 'bici' ? 'ruta de bici señalizada' : 'ruta señalizada';
+    let nivel, motivo;
+    const pon = (n, m) => { nivel = n; motivo = m; };
+    const visible = /^(good|excellent)$/.test(t.trail_visibility || '');
+
+    if (t.informal === 'yes') pon(0, 'Paso no oficial');
+    else if (/^(bad|horrible|no)$/.test(t.trail_visibility || '')) pon(0, 'Sendero que se ve mal');
+    else if (/^(horrible|very_horrible|impassable)$/.test(t.smoothness || '')) pon(0, 'Firme en muy mal estado');
+    else if (h === 'track') {
+      const g = t.tracktype, firme = t.surface || t.smoothness;
+      if (g === 'grade5' || g === 'grade4') pon(senal ? 1 : 0, 'Pista de firme blando o irregular' + (senal ? ', pero ' + ruta : ''));
+      else if (g === 'grade1' || g === 'grade2') pon(2, 'Pista en buen estado según el mapa' + (senal ? ' y ' + ruta : ''));
+      else if (g === 'grade3' || firme) pon(senal ? 2 : 1, 'Pista con el firme descrito' + (senal ? ' y ' + ruta : ', sin señalizar'));
+      else if (senal) pon(1, `Pista en ${ruta}, sin datos de su estado`);
+      else pon(0, 'Pista sin datos de su estado ni señalización');
+    } else if (h === 'path' || h === 'bridleway') {
+      const datos = t.surface || t.sac_scale || visible || t.trail_visibility || t.smoothness || (modo === 'bici' && t['mtb:scale']);
+      if (modo === 'bici' && dudoso(t, modo)) pon(0, 'No consta que el sendero sea apto para bici');
+      else if (senal && datos) pon(2, `Sendero en ${ruta} y con datos`);
+      else if (senal) pon(1, `Sendero en ${ruta}, sin datos de su estado`);
+      else if (datos || permiso) pon(1, 'Sendero con algún dato, sin señalizar');
+      else pon(0, 'Sendero sin datos ni señalización');
+      if (nivel === 2 && t.sac_scale === 'mountain_hiking') pon(1, 'Sendero de montaña: puede ser empinado o irregular');
+    } else if (h === 'service') {
+      if (permiso || t.access === 'yes') pon(2, 'Vía de acceso con el paso permitido');
+      else pon(1, 'Vía de acceso: podría ser de una finca');
+    } else if (h === 'footway' || h === 'cycleway' || h === 'steps') {
+      if (t.surface || permiso || senal) pon(2, h === 'cycleway' ? 'Carril bici' : 'Paso peatonal');
+      else pon(1, (h === 'cycleway' ? 'Carril bici' : h === 'steps' ? 'Escaleras' : 'Paso peatonal') + ' sin más datos');
+    } else if (h === 'unclassified' && SIN_ASFALTO.test(t.surface || '')) pon(1, 'Camino rural sin asfaltar');
+    else if (h) pon(2, CON_TRAFICO.test(h) || h === 'unclassified' || h === 'road' ? 'Carretera' : 'Calle');
+    else pon(0, 'Sin datos');
+
+    const rebaja = m => { if (nivel === 2) { nivel = 1; motivo = m; } else motivo += '. ' + m; };
+    const acceso = (modo === 'bici' ? t.bicycle : t.foot) || t.access;
+    if (acceso === 'permissive') rebaja('El propietario deja pasar, pero puede cambiar');
+    if (modo === 'bici' && t.bicycle === 'dismount') rebaja('Hay que bajarse de la bici');
+    const pasoLibre = PERMITIDO.test((modo === 'bici' ? nodo.bicycle : nodo.foot) || nodo.access || '') || nodo.access === 'yes' || (modo === 'bici' ? nodo.bicycle : nodo.foot) === 'yes';
+    if (BARRERA.test(nodo.barrier || '') && !pasoLibre) rebaja('Hay una puerta o barrera que podría estar cerrada');
+    return { nivel, motivo };
+  }
+
   // Cada fila de "messages" describe el tramo que TERMINA en su coordenada.
   function interpretar(geojson, modo = 'pie') {
     const f = geojson.features[0];
@@ -1045,9 +1137,10 @@ const Ruta = (() => {
 
     const tramos = [];
     const metros = { camino: 0, calle: 0, tranquila: 0, trafico: 0 };
-    let desde = 0, cortado = false, metrosDudosos = 0, desmontar = 0;
+    let desde = 0, cortado = false, desmontar = 0, km = 0;
+    const partes = [], metrosConf = [0, 0, 0];
     filas.forEach((fila, n) => {
-      const via = etiquetas(fila[cVia]);
+      const via = etiquetas(fila[cVia]), nodo = etiquetas(fila[cNodo]);
       const meta = (+fila[cLat]) + ',' + (+fila[cLon]);
       let hasta = desde + 1;
       while (hasta < coords.length && clave(...coords[hasta]) !== meta) hasta++;
@@ -1055,23 +1148,51 @@ const Ruta = (() => {
       if (hasta >= coords.length) throw new Error('La ruta recibida no se puede interpretar');
       const tp = tipo(via);
       metros[tp] += +fila[cDist];
-      if (dudoso(via, modo)) metrosDudosos += +fila[cDist];
       if (modo === 'bici' && via.bicycle === 'dismount') desmontar += +fila[cDist];
-      if (prohibido(via, modo) || prohibido(etiquetas(fila[cNodo]), modo)) cortado = true;
+      if (prohibido(via, modo) || prohibido(nodo, modo)) cortado = true;
       const puntos = coords.slice(desde, hasta + 1);
       const ultimo = tramos[tramos.length - 1];
       if (ultimo && ultimo.tipo === tp) ultimo.puntos.push(...puntos.slice(1));
       else tramos.push({ tipo: tp, puntos });
+      // Una puerta solo afecta al último trocito, no a todo el tramo que llega hasta ella.
+      const total = +fila[cDist], sinPuerta = confianza(via, {}, modo), conPuerta = confianza(via, nodo, modo);
+      const cola = conPuerta.motivo !== sinPuerta.motivo && puntos.length > 2 ? Math.min(total, metrosEntre(...puntos.slice(-2))) : 0;
+      const trozos = cola ? [[sinPuerta, puntos.slice(0, -1), total - cola], [conPuerta, puntos.slice(-2), cola]] : [[conPuerta, puntos, total]];
+      for (const [conf, pts, m] of trozos) {
+        metrosConf[conf.nivel] += m;
+        const previa = partes[partes.length - 1];
+        if (previa && previa.nivel === conf.nivel && previa.tipo === tp && previa.motivo === conf.motivo) {
+          previa.puntos.push(...pts.slice(1));
+          previa.metros += m;
+        } else partes.push({ ...conf, tipo: tp, puntos: pts.slice(), metros: m, inicio: km });
+        km += m;
+      }
       desde = hasta;
     });
 
     return {
-      coords, tramos, metros, prohibida: cortado, dudosos: metrosDudosos, desmontar,
+      coords, tramos, metros, partes, confianza: metrosConf, prohibida: cortado, desmontar,
       distancia: +p['track-length'],
       subida: +p['filtered ascend'],
       segundos: +p['total-time'],
       carretera: metros.tranquila + metros.trafico
     };
+  }
+
+  // Junta partes seguidas del mismo nivel, con sus motivos de más a menos largo.
+  function porRevisar(ruta, nivel) {
+    const grupos = [];
+    let previo = -1;
+    ruta.partes.forEach((p, i) => {
+      if (p.nivel !== nivel) return;
+      let g = grupos[grupos.length - 1];
+      if (!g || previo !== i - 1) grupos.push(g = { inicio: p.inicio, metros: 0, puntos: [], motivos: new Map() });
+      g.metros += p.metros;
+      g.puntos.push(...p.puntos);
+      g.motivos.set(p.motivo, (g.motivos.get(p.motivo) || 0) + p.metros);
+      previo = i;
+    });
+    return grupos.map(g => ({ ...g, motivos: [...g.motivos].sort((a, b) => b[1] - a[1]).map(x => x[0]) }));
   }
 
   // Parte del recorrido de "a" que también está en "b" (0 a 1).
@@ -1149,9 +1270,9 @@ const Ruta = (() => {
   function explicarError(texto) {
     const t = (texto || '').toLowerCase();
     if (/position not mapped/.test(t))
-      return { tipo: 'sin-camino', texto: 'Uno de los dos puntos no tiene cerca ningún camino por el que se pueda pasar. Muévelo hacia un camino o una calle.' };
+      return { tipo: 'sin-camino', texto: 'Alguno de los puntos no tiene cerca ningún camino por el que se pueda pasar. Muévelo hacia un camino o una calle.' };
     if (/island|no track found/.test(t))
-      return { tipo: 'sin-ruta', texto: 'No hay ninguna ruta posible entre A y B sin pasar por tramos prohibidos, privados o demasiado difíciles, o falta algún camino en el mapa. Prueba a mover un punto.' };
+      return { tipo: 'sin-ruta', texto: 'No hay ninguna ruta posible entre los puntos sin pasar por tramos prohibidos, privados o demasiado difíciles, o falta algún camino en el mapa. Prueba a mover un punto.' };
     if (/profile/.test(t))
       return { tipo: 'perfil', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
     if (/watchdog|timeout|killed/.test(t))
@@ -1159,7 +1280,7 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, explicarError };
+  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;
 </script>
@@ -1176,12 +1297,22 @@ if (typeof module !== 'undefined') module.exports = Ruta;
   L.control.zoom({ position: 'topright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
   L.control.scale({ imperial: false, position: 'bottomright' }).addTo(mapa);
   mapa.attributionControl.setPrefix(false);
-  L.tileLayer('https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wmts/topografic/MON3857NW/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: 'Mapa © <a href="https://www.icgc.cat">ICGC</a> (CC BY) · Caminos © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rutas: BRouter'
-  }).on('tileerror', () => { $('aviso-mapa').hidden = false; }).on('tileload', () => { $('aviso-mapa').hidden = true; }).addTo(mapa);
+  const fondo = capaIcgc => L.tileLayer(`https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wmts/${capaIcgc}/MON3857NW/{z}/{x}/{y}.png`, {
+    maxZoom: 19, attribution: (capaIcgc === 'orto' ? 'Foto' : 'Mapa') + ' © <a href="https://www.icgc.cat">ICGC</a> (CC BY) · Caminos © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rutas: BRouter'
+  }).on('tileerror', () => { $('aviso-mapa').hidden = false; }).on('tileload', () => { $('aviso-mapa').hidden = true; });
+  const capaMapa = fondo('topografic').addTo(mapa), capaFoto = fondo('orto');
 
-  const puntos = { A: null, B: null };
-  let activo = 'A';
+  const CONFIANZA = [{ nombre: 'baja', color: '#7a1fa2' }, { nombre: 'media', color: '#d07a00' }, { nombre: 'alta', color: '#14804a' }];
+  const MAX_PARADAS = 8;
+
+  // Salida, paradas y llegada, en orden. Cada punto: { id, m (marcador), texto }.
+  let puntos = [{ id: 'A' }, { id: 'B' }], activo = 'A', serie = 0;
+  const buscarPunto = id => puntos.find(p => p.id === id);
+  const puestos = () => puntos.filter(p => p.m);
+  const completos = () => !!(puntos[0].m && puntos[puntos.length - 1].m);
+  const letraDe = p => p.id === 'A' || p.id === 'B' ? p.id : String(puntos.indexOf(p));
+  const nombreDe = p => p.id === 'A' ? 'la salida' : p.id === 'B' ? 'la llegada' : 'la parada ' + letraDe(p);
+  let vista = 'carretera', foco = null, foto = false, dibujada = null;
   let capa = L.layerGroup().addTo(mapa);
   const idPerfil = {}, subida = {};
   let modo = 'pie', candidatas = [], elegida = 'sin', calculando = false, faltan = false, encuadrar = true;
@@ -1189,36 +1320,90 @@ if (typeof module !== 'undefined') module.exports = Ruta;
 
   const dormir = ms => new Promise(r => setTimeout(r, ms));
 
-  function activar(letra) {
-    activo = letra;
-    for (const l of ['A', 'B']) $('tocar-' + l).setAttribute('aria-pressed', String(l === letra));
-    mapa.getContainer().classList.toggle('eligiendo', !!letra);
-    $('ayuda').textContent = letra
-      ? `Toca el mapa para poner ${letra}, o búscalo por su nombre.`
-      : 'Arrastra A o B para cambiar la ruta.';
+  const icono = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`; return t.content.firstChild; };
+  const LUPA = '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>', PIN = '<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
+    EQUIS = '<path d="M6 6l12 12M18 6 6 18"/>', SUBE = '<path d="M12 19V5M6 11l6-6 6 6"/>';
+
+  function pintarPuntos() {
+    $('puntos').replaceChildren(...puntos.flatMap(p => {
+      const parada = p.id !== 'A' && p.id !== 'B', n = letraDe(p), quien = nombreDe(p);
+      const f = document.createElement('form');
+      f.className = 'fila'; f.id = 'form-' + p.id;
+      const letra = Object.assign(document.createElement('span'), { className: 'letra' + (p.id === 'B' ? ' b' : parada ? ' parada' : ''), textContent: n });
+      const campo = Object.assign(document.createElement('input'), { id: 'texto-' + p.id, type: 'text', value: p.texto || '', placeholder: p.id === 'A' ? 'Salida' : p.id === 'B' ? 'Llegada' : 'Parada ' + n, autocomplete: 'off', enterKeyHint: 'search' });
+      campo.setAttribute('aria-label', campo.placeholder);
+      const boton = (dibujo, texto, accion, tipo = 'button') => {
+        const b = Object.assign(document.createElement('button'), { type: tipo, className: 'icono', title: texto });
+        b.setAttribute('aria-label', texto); b.append(icono(dibujo));
+        if (accion) b.addEventListener('click', accion);
+        return b;
+      };
+      const botones = document.createElement('span');
+      botones.className = 'botones';
+      botones.append(boton(LUPA, 'Buscar ' + quien, null, 'submit'));
+      if (parada) {
+        if (puntos.indexOf(p) > 1) botones.append(boton(SUBE, `Pasar ${quien} antes`, () => {
+          const k = puntos.indexOf(p);
+          [puntos[k - 1], puntos[k]] = [puntos[k], puntos[k - 1]];
+          pintarPuntos(); pedir();
+        }));
+        botones.append(boton(EQUIS, 'Quitar ' + quien, () => {
+          const habia = !!p.m;
+          if (p.m) p.m.remove();
+          puntos = puntos.filter(x => x !== p);
+          activar(siguiente());
+          if (habia) pedir();
+        }));
+      } else {
+        const b = boton(PIN, `Elegir ${quien} en el mapa`, () => activar(activo === p.id ? null : p.id));
+        b.id = 'tocar-' + p.id;
+        botones.append(b);
+      }
+      f.append(letra, campo, botones);
+      f.addEventListener('submit', e => { e.preventDefault(); campo.blur(); buscar(p.id); });
+      campo.addEventListener('input', () => { p.texto = campo.value; });
+      campo.addEventListener('focus', () => { marcar(p.id); campo.select(); });
+      const lista = Object.assign(document.createElement('ul'), { id: 'lista-' + p.id, className: 'lista' });
+      lista.setAttribute('aria-live', 'polite');
+      if (p.m) p.m.setIcon(dibujoPin(p));
+      return [f, lista];
+    }));
+    $('anadir').hidden = puntos.length - 2 >= MAX_PARADAS;
+    $('volver').hidden = !puntos[0].m || !!puntos[puntos.length - 1].m;
+    $('intercambiar').hidden = !completos();
+    marcar(activo);
   }
 
-  function poner(letra, lat, lon, nombre) {
+  const dibujoPin = p => L.divIcon({ className: 'pin ' + (p.id === 'B' ? 'pin-B' : p.id === 'A' ? '' : 'pin-parada'), html: `<span><b>${letraDe(p)}</b></span>`, iconSize: [36, 44], iconAnchor: [18, 43] });
+  const siguiente = () => { const p = puntos.find(x => !x.m); return p ? p.id : null; };
+
+  // Qué punto se coloca con el próximo toque en el mapa.
+  function marcar(id) {
+    activo = id;
+    for (const f of document.querySelectorAll('#puntos form')) f.classList.toggle('activa', f.id === 'form-' + id);
+    for (const l of ['A', 'B']) $('tocar-' + l).setAttribute('aria-pressed', String(l === id));
+    mapa.getContainer().classList.toggle('eligiendo', !!id);
+    $('ayuda').textContent = id ? `Toca el mapa para poner ${nombreDe(buscarPunto(id))}, o búscala por su nombre.` : 'Arrastra cualquier punto para cambiar la ruta.';
+  }
+  function activar(id) { activo = id; pintarPuntos(); }
+
+  function poner(id, lat, lon, nombre) {
+    const p = buscarPunto(id);
+    if (!p) return;
     if (!CATALUNYA.contains([lat, lon])) return estado('Ese punto queda fuera de Cataluña.', true);
-    if (puntos[letra]) puntos[letra].setLatLng([lat, lon]);
+    if (p.m) p.m.setLatLng([lat, lon]);
     else {
-      const m = L.marker([lat, lon], {
-        draggable: true, autoPan: true, keyboard: false, title: `Punto ${letra}: arrástralo para moverlo`,
-        icon: L.divIcon({ className: 'pin pin-' + letra, html: `<span><b>${letra}</b></span>`, iconSize: [36, 44], iconAnchor: [18, 43] })
-      }).addTo(mapa);
+      const m = p.m = L.marker([lat, lon], { draggable: true, autoPan: true, keyboard: false, title: 'Arrástralo para moverlo', icon: dibujoPin(p) }).addTo(mapa);
       m.on('dragend', () => {
-        const p = m.getLatLng();
-        if (!CATALUNYA.contains(p)) { m.setLatLng(m._ultima); return estado('Ese punto queda fuera de Cataluña.', true); }
-        m._ultima = p;
-        $('texto-' + letra).value = 'Punto en el mapa';
-        pedir();
+        const q = m.getLatLng();
+        if (!CATALUNYA.contains(q)) { m.setLatLng(p.ultima); return estado('Ese punto queda fuera de Cataluña.', true); }
+        p.ultima = q; p.texto = 'Punto en el mapa';
+        pintarPuntos(); pedir();
       });
-      puntos[letra] = m;
     }
-    puntos[letra]._ultima = puntos[letra].getLatLng();
-    $('texto-' + letra).value = nombre || 'Punto en el mapa';
-    $('lista-' + letra).replaceChildren();
-    activar(!puntos.A ? 'A' : !puntos.B ? 'B' : null);
+    p.ultima = p.m.getLatLng();
+    p.texto = nombre || 'Punto en el mapa';
+    activar(siguiente());
     pedir();
   }
 
@@ -1228,7 +1413,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); dibujada = null; foco = null; $('resultado').hidden = true; }
 
   function pedir() {
     clearTimeout(espera);
@@ -1236,7 +1421,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     if (control) control.abort();
     candidatas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
     limpiarRuta();
-    if (!puntos.A || !puntos.B) {
+    if (!completos()) {
       subirPerfil(modo).catch(() => {});
       return estado('');
     }
@@ -1262,14 +1447,14 @@ if (typeof module !== 'undefined') module.exports = Ruta;
   }
 
   // Devuelve { ruta } o { fallo }. BRouter rechaza a veces una petición y la acepta poco después.
-  async function pedirRuta(a, b, m, nivel, signal) {
+  async function pedirRuta(sitios, m, nivel, signal) {
     let fallo;
     for (let intento = 0; intento < 3; intento++) {
       if (intento) await dormir(3000 * intento);
       if (signal.aborted) return {};
       try {
         await subirPerfil(m);
-        const r = await fetch(`${BROUTER}?lonlats=${a.lng.toFixed(6)},${a.lat.toFixed(6)}|${b.lng.toFixed(6)},${b.lat.toFixed(6)}&profile=${idPerfil[m]}&alternativeidx=0&format=geojson&profile:nivel=${nivel}`,
+        const r = await fetch(`${BROUTER}?lonlats=${sitios.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join('|')}&profile=${idPerfil[m]}&alternativeidx=0&format=geojson&profile:nivel=${nivel}`,
           { signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]) });
         const texto = await r.text();
         let datos = null;
@@ -1292,12 +1477,12 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     const mio = turno, m = modo;
     control = new AbortController();
     const { signal } = control;
-    const a = puntos.A.getLatLng(), b = puntos.B.getLatLng();
+    const sitios = puestos().map(p => p.m.getLatLng());
     calculando = true;
     let fallo = null;
     // De una en una: el servicio falla si se le piden varias a la vez.
     for (const nivel of NIVELES) {
-      const res = await pedirRuta(a, b, m, nivel, signal);
+      const res = await pedirRuta(sitios, m, nivel, signal);
       if (mio !== turno) return;
       if (res.ruta) candidatas.push(res.ruta);
       else {
@@ -1323,33 +1508,29 @@ if (typeof module !== 'undefined') module.exports = Ruta;
   function pintar() {
     const sel = Ruta.elegir(candidatas, rodeo(), modo);
     if (!sel) return estado('Las rutas encontradas pasan por algún tramo privado o prohibido, así que no las enseño. Prueba a mover un punto.', true);
-    const a = puntos.A.getLatLng(), b = puntos.B.getLatLng();
     const { rutas, fuera, rapida } = sel;
     const actual = rutas.find(x => x.clase === elegida) || rutas[rutas.length - 1];
     const ruta = actual.ruta;
     estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
     $('reintentar').hidden = calculando || !faltan;
 
-    capa.clearLayers();
-    for (const x of rutas) if (x !== actual)
-      L.polyline(x.ruta.coords, { color: '#3f4853', weight: 5, opacity: 0.55, dashArray: '1 8' })
-        .on('click', e => { L.DomEvent.stop(e); escoger(x.clase); }).addTo(capa);
-    L.polyline(ruta.coords, { color: '#fff', weight: 10, opacity: 0.9, interactive: false }).addTo(capa);
-    for (const t of ruta.tramos)
-      L.polyline(t.puntos, { color: COLOR[t.tipo], weight: t.tipo === 'trafico' ? 7 : 5, interactive: false }).addTo(capa);
+    if (ruta !== dibujada) { foco = null; mapa.closePopup(); }
+    dibujada = ruta;
+    otras = rutas.filter(x => x !== actual);
+    dibujar();
 
     const dist = Ruta.distanciaTexto, avisos = [];
+    const [baja, media, alta] = ruta.confianza;
     if (ruta.metros.trafico > 0) avisos.push(`Hay ${dist(ruta.metros.trafico)} por carretera con posible tráfico.`);
-    if (ruta.dudosos > 0) avisos.push(`Hay ${dist(ruta.dudosos)} de sendero dudoso: ${modo === 'bici' ? 'no consta que sea apto para bici o está en mal estado' : 'faltan datos o se ve mal'}.`);
+    if (baja > 0) avisos.push(`Hay ${dist(baja)} de confianza baja. Míralos en la foto aérea antes de salir.`);
     if (ruta.desmontar > 0) avisos.push(`Hay ${dist(ruta.desmontar)} donde toca bajarse de la bici.`);
-    for (const [letra, p, q] of [['A', a, ruta.coords[0]], ['B', b, ruta.coords[ruta.coords.length - 1]]]) {
-      const m = Ruta.metrosEntre([p.lat, p.lng], q);
-      if (m > 30) L.polyline([[p.lat, p.lng], q], { color: '#20262e', weight: 3, dashArray: '2 7', interactive: false }).addTo(capa);
-      if (m > 100) avisos.push(`${letra} está a ${dist(m)} del camino más cercano por el que se puede pasar.`);
+    for (const p of puestos()) {
+      const m = lejania(ruta, p.m.getLatLng()).metros;
+      if (m > 100) avisos.push(`${nombreDe(p)[0].toUpperCase() + nombreDe(p).slice(1)} está a ${dist(m)} del camino más cercano por el que se puede pasar.`);
     }
     $('avisos').replaceChildren(...avisos.map(t => Object.assign(document.createElement('li'), { textContent: t })));
 
-    const foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.clase : null;
+    const conFoco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.clase : null;
     $('opciones').replaceChildren(...rutas.map(x => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -1363,7 +1544,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
       b.addEventListener('click', () => escoger(x.clase));
       return b;
     }));
-    if (foco) { const e = $('opciones').querySelector(`[data-clase="${foco}"]`); if (e) e.focus(); }
+    if (conFoco) { const e = $('opciones').querySelector(`[data-clase="${conFoco}"]`); if (e) e.focus(); }
 
     let nota = '';
     if (!calculando) {
@@ -1377,18 +1558,98 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     $('d-trafico').textContent = dist(ruta.metros.trafico);
     $('d-calle').textContent = dist(ruta.metros.calle);
     $('d-camino').textContent = dist(ruta.metros.camino);
+    [baja, media, alta].forEach((m, i) => {
+      $('c-' + i).textContent = dist(m);
+      $('b-' + i).style.flexGrow = m;
+    });
+    listar('revisar-baja', ruta, 0);
+    listar('revisar-media', ruta, 1);
+    $('sin-baja').hidden = baja > 0;
+    $('mas-media').hidden = !media;
     $('resultado').hidden = false;
     if (encuadrar) {
       encuadrar = false;
       const movil = matchMedia('(max-width: 759px)').matches;
-      mapa.fitBounds(L.latLngBounds(ruta.coords).extend(a).extend(b), { padding: movil ? [30, 45] : [60, 60] });
+      mapa.fitBounds(puestos().reduce((c, p) => c.extend(p.m.getLatLng()), L.latLngBounds(ruta.coords)), { padding: movil ? [30, 45] : [60, 60] });
     }
+  }
+
+  let otras = [];
+  function lejania(ruta, p) {
+    let mejor = { metros: Infinity };
+    for (const c of ruta.coords) { const m = Ruta.metrosEntre([p.lat, p.lng], c); if (m < mejor.metros) mejor = { metros: m, c }; }
+    return mejor;
+  }
+
+  function dibujar() {
+    capa.clearLayers();
+    const ruta = dibujada;
+    if (!ruta) return;
+    for (const x of otras)
+      L.polyline(x.ruta.coords, { color: foto ? '#fff' : '#3f4853', weight: 5, opacity: 0.55, dashArray: '1 8' })
+        .on('click', e => { if (activo) return; L.DomEvent.stop(e); escoger(x.clase); }).addTo(capa);
+    // Sobre la foto la línea va fina, para que se vea el camino que hay debajo.
+    if (!foto) L.polyline(ruta.coords, { color: '#fff', weight: 10, opacity: 0.9, interactive: false }).addTo(capa);
+    const lineas = vista === 'confianza'
+      ? ruta.partes.map(p => ({ puntos: p.puntos, color: CONFIANZA[p.nivel].color, dash: p.nivel === 0 ? '7 6' : null, peso: 5 }))
+      : ruta.tramos.map(t => ({ puntos: t.puntos, color: COLOR[t.tipo], peso: t.tipo === 'trafico' ? 7 : 5 }));
+    for (const l of lineas)
+      L.polyline(l.puntos, { color: l.color, weight: foto ? 3 : l.peso, dashArray: l.dash, lineCap: l.dash ? 'butt' : 'round', interactive: false }).addTo(capa);
+    if (foco) {
+      for (const c of [foco.puntos[0], foco.puntos[foco.puntos.length - 1]])
+        L.circleMarker(c, { radius: 9, color: '#111', weight: 2, fillColor: '#ffe14d', fillOpacity: 1, interactive: false }).addTo(capa);
+    }
+    // Línea ancha e invisible para poder tocar la ruta con el dedo.
+    for (const p of ruta.partes)
+      L.polyline(p.puntos, { color: '#000', opacity: 0, weight: 24 }).on('click', e => {
+        if (activo) return;
+        L.DomEvent.stop(e);
+        const caja = document.createElement('div');
+        caja.append(Object.assign(document.createElement('strong'), { textContent: `Confianza ${CONFIANZA[p.nivel].nombre}` }),
+          Object.assign(document.createElement('p'), { textContent: p.motivo + '.' }));
+        L.popup({ maxWidth: 240 }).setLatLng(e.latlng).setContent(caja).openOn(mapa);
+      }).addTo(capa);
+    for (const p of puestos()) {
+      const q = p.m.getLatLng(), l = lejania(ruta, q);
+      if (l.metros > 30) L.polyline([q, l.c], { color: foto ? '#fff' : '#20262e', weight: 3, dashArray: '2 7', interactive: false }).addTo(capa);
+    }
+  }
+
+  function listar(id, ruta, nivel) {
+    $(id).replaceChildren(...Ruta.porRevisar(ruta, nivel).map(g => {
+      const b = Object.assign(document.createElement('button'), { type: 'button' });
+      b.append(Object.assign(document.createElement('strong'), { textContent: `Km ${(g.inicio / 1000).toFixed(1).replace('.', ',')} · ${g.metros < 10 ? 'menos de 10 m' : Ruta.distanciaTexto(g.metros)}` }),
+        Object.assign(document.createElement('small'), { textContent: g.motivos.slice(0, 2).join('. ') + '.' }));
+      b.addEventListener('click', () => {
+        foco = g; vista = 'confianza';
+        ponerFoto(true); ponerVista();
+        mapa.fitBounds(L.latLngBounds(g.puntos), { maxZoom: 18, padding: [50, 50] });
+        $('mapa').scrollIntoView({ block: 'nearest' });
+      });
+      const li = document.createElement('li');
+      li.append(b);
+      return li;
+    }));
+  }
+
+  function ponerVista() {
+    for (const v of ['carretera', 'confianza']) {
+      $('vista-' + v).setAttribute('aria-pressed', String(v === vista));
+      $('panel-' + v).hidden = v !== vista;
+    }
+    dibujar();
+  }
+  function ponerFoto(si) {
+    foto = si;
+    if (si) { capaFoto.addTo(mapa); capaMapa.remove(); } else { capaMapa.addTo(mapa); capaFoto.remove(); }
+    $('foto').textContent = si ? 'Ver mapa' : 'Ver foto aérea';
+    dibujar();
   }
 
   function escoger(clase) { elegida = clase; pintar(); }
 
   async function buscar(letra) {
-    const q = $('texto-' + letra).value.trim();
+    const p = buscarPunto(letra), q = (p.texto || '').trim();
     const lista = $('lista-' + letra);
     if (!q || q === 'Punto en el mapa') return;
     const boton = $('form-' + letra).querySelector('button[type=submit]');
@@ -1413,7 +1674,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
           Object.assign(document.createElement('small'), { textContent: partes.slice(1, 4).join(', ') }));
         b.addEventListener('click', () => {
           poner(letra, +s.lat, +s.lon, nombre);
-          if (!puntos.A || !puntos.B) mapa.setView([+s.lat, +s.lon], 14);
+          if (!completos()) mapa.setView([+s.lat, +s.lon], 14);
         });
         const li = document.createElement('li');
         li.append(b);
@@ -1426,11 +1687,6 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     } finally { boton.disabled = false; }
   }
 
-  for (const letra of ['A', 'B']) {
-    $('form-' + letra).addEventListener('submit', e => { e.preventDefault(); $('texto-' + letra).blur(); buscar(letra); });
-    $('tocar-' + letra).addEventListener('click', () => activar(activo === letra ? null : letra));
-    $('texto-' + letra).addEventListener('focus', e => { activar(letra); e.target.select(); });
-  }
   mapa.on('click', e => { if (activo) poner(activo, e.latlng.lat, e.latlng.lng); });
   $('reintentar').addEventListener('click', pedir);
   $('rodeo').addEventListener('input', () => { textoRodeo(); if (candidatas.length) pintar(); });
@@ -1441,20 +1697,29 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     pedir();
   });
   $('intercambiar').addEventListener('click', () => {
-    if (!puntos.A || !puntos.B) return;
-    const a = puntos.A.getLatLng(), b = puntos.B.getLatLng(), ta = $('texto-A').value;
-    puntos.A.setLatLng(b); puntos.B.setLatLng(a);
-    puntos.A._ultima = b; puntos.B._ultima = a;
-    $('texto-A').value = $('texto-B').value; $('texto-B').value = ta;
+    // Da la vuelta al recorrido entero, paradas incluidas.
+    const datos = puntos.map(p => ({ m: p.m, texto: p.texto })).reverse();
+    const sitios = datos.map(d => d.m && d.m.getLatLng());
+    puntos.forEach((p, i) => { p.texto = datos[i].texto; });
+    const marcadores = puntos.map(p => p.m).filter(Boolean);
+    if (marcadores.length === puntos.length) puntos.forEach((p, i) => { p.m.setLatLng(sitios[i]); p.ultima = sitios[i]; });
+    activar(siguiente());
     pedir();
   });
+  $('anadir').addEventListener('click', () => {
+    const p = { id: 'P' + (++serie) };
+    puntos.splice(puntos.length - 1, 0, p);
+    activar(p.id);
+  });
+  $('volver').addEventListener('click', () => {
+    const q = puntos[0].m.getLatLng();
+    poner('B', q.lat, q.lng, puntos[0].texto);
+  });
+  $('foto').addEventListener('click', () => ponerFoto(!foto));
+  for (const v of ['carretera', 'confianza']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
-    for (const l of ['A', 'B']) {
-      if (puntos[l]) puntos[l].remove();
-      puntos[l] = null;
-      $('texto-' + l).value = '';
-      $('lista-' + l).replaceChildren();
-    }
+    for (const p of puntos) if (p.m) p.m.remove();
+    puntos = [{ id: 'A' }, { id: 'B' }];
     pedir();
     activar('A');
   });
