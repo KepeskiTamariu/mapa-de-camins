@@ -729,6 +729,7 @@ button:disabled { opacity: .5; cursor: wait; }
 .botones { display: flex; gap: 5px; }
 .letra.parada, .pin-parada span { background: #a14a00; }
 .fila.activa input { border-color: var(--azul); box-shadow: 0 0 0 1px var(--azul); }
+.anadir { display: block; width: calc(100% - 34px); margin-left: 34px; border: 1.5px dashed var(--azul); color: var(--azul); font-weight: 650; }
 .acciones { display: flex; flex-wrap: wrap; gap: 0 14px; margin-left: 28px; }
 .vistas { margin: 14px 0 4px; }
 .foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
@@ -763,8 +764,8 @@ details[open] summary::before { transform: rotate(90deg); }
     <button id="modo-bici" type="button" aria-pressed="false">En bici</button>
   </div>
   <div id="puntos"></div>
+  <button id="anadir" class="anadir" type="button">+ Añadir parada</button>
   <div class="acciones">
-    <button id="anadir" class="texto" type="button">Añadir parada</button>
     <button id="volver" class="texto" type="button" hidden>Acabar en la salida</button>
     <button id="intercambiar" class="texto" type="button" hidden>Invertir recorrido</button>
   </div>
@@ -1369,6 +1370,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
       return [f, lista];
     }));
     $('anadir').hidden = puntos.length - 2 >= MAX_PARADAS;
+    $('anadir').textContent = puntos.length > 2 ? '+ Añadir otra parada' : '+ Añadir parada';
     $('volver').hidden = !puntos[0].m || !!puntos[puntos.length - 1].m;
     $('intercambiar').hidden = !completos();
     marcar(activo);

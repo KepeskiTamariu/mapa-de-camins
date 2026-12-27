@@ -83,6 +83,7 @@
       return [f, lista];
     }));
     $('anadir').hidden = puntos.length - 2 >= MAX_PARADAS;
+    $('anadir').textContent = puntos.length > 2 ? '+ Añadir otra parada' : '+ Añadir parada';
     $('volver').hidden = !puntos[0].m || !!puntos[puntos.length - 1].m;
     $('intercambiar').hidden = !completos();
     marcar(activo);
