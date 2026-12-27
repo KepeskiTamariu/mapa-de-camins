@@ -247,6 +247,7 @@
     if (ruta.metros.trafico > 0) avisos.push(`Hay ${dist(ruta.metros.trafico)} por carretera con posible tráfico.`);
     if (baja > 0) avisos.push(`Hay ${dist(baja)} de confianza baja. Míralos en la foto aérea antes de salir.`);
     if (ruta.desmontar > 0) avisos.push(`Hay ${dist(ruta.desmontar)} donde toca bajarse de la bici.`);
+    if (ruta.tunel >= 100) avisos.push(`Hay ${dist(ruta.tunel)} de túneles. Lleva luz: alguno puede estar a oscuras.`);
     if (l && l.tipo === 'madrugada') avisos.push(`Saldrías a oscuras: el sol sale a las ${hora(l.sale)}.`);
     if (l && l.tipo === 'justo') avisos.push(`Vas justo de luz: llegarías hacia las ${hora(l.llegada)} y el sol se pone a las ${hora(l.pone)}.`);
     if (z && z.some(x => x.q <= 100)) avisos.push(`Hay ${dist(z.filter(x => x.q <= 100).reduce((a, x) => a + x.metros, 0))} en zona inundable.`);

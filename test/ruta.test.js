@@ -131,3 +131,7 @@ test('prefiere un camino fiable a uno dudoso aunque ninguno tenga carretera', ()
   const dudosa = r(2, 6000, 0), fiable = r(2.05, 7000, 2);
   assert.deepEqual(Ruta.elegir([dudosa, fiable], 0.5).rutas.map(x => x.ruta), [dudosa, fiable]);
 });
+
+test('suma los metros de túnel', () => {
+  assert.equal(Ruta.interpretar(geo([['2003000', '42000000', '250', 'highway=cycleway tunnel=yes', '']]), 'bici').tunel, 250);
+});

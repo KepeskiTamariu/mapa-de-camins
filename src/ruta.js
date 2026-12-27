@@ -133,7 +133,7 @@ const Ruta = (() => {
 
     const tramos = [];
     const metros = { camino: 0, calle: 0, tranquila: 0, trafico: 0 };
-    let desde = 0, cortado = false, desmontar = 0, km = 0;
+    let desde = 0, cortado = false, desmontar = 0, tunel = 0, km = 0;
     const trechos = [], partes = [], metrosConf = [0, 0, 0];
     filas.forEach((fila, n) => {
       const via = etiquetas(fila[cVia]), nodo = etiquetas(fila[cNodo]);
@@ -147,6 +147,7 @@ const Ruta = (() => {
       const tp = tipo(via);
       metros[tp] += +fila[cDist];
       if (modo === 'bici' && via.bicycle === 'dismount') desmontar += +fila[cDist];
+      if (via.tunnel === 'yes') tunel += +fila[cDist];
       if (prohibido(via, modo) || prohibido(nodo, modo)) cortado = true;
       const puntos = coords.slice(desde, hasta + 1);
       const ultimo = tramos[tramos.length - 1];
@@ -175,7 +176,7 @@ const Ruta = (() => {
 
     return {
       alturas: f.geometry.coordinates.map(c => c[2]),
-      coords, tramos, metros, trechos, partes, confianza: metrosConf, prohibida: cortado, desmontar,
+      coords, tramos, metros, trechos, partes, confianza: metrosConf, prohibida: cortado, desmontar, tunel,
       distancia: +p['track-length'],
       subida: +p['filtered ascend'],
       segundos: modo === 'pie' ? tiempoAPie(trechos, +p['filtered ascend'], f.geometry.coordinates) : +p['total-time'],
