@@ -11,6 +11,10 @@
 <body>
 <main class="panel">
   <div class="cabeza"><h1>Mapa de camins</h1><button id="borrar" class="texto" type="button">Borrar</button></div>
+  <div class="modos" role="group" aria-label="Cómo vas">
+    <button id="modo-pie" type="button" aria-pressed="true">A pie</button>
+    <button id="modo-bici" type="button" aria-pressed="false">En bici</button>
+  </div>
   <form id="form-A" class="fila" role="search">
     <span class="letra">A</span>
     <input id="texto-A" type="text" aria-label="Salida" placeholder="Salida" autocomplete="off" enterkeyhint="search">
@@ -25,17 +29,18 @@
     <button id="tocar-B" class="icono" type="button" aria-pressed="false" aria-label="Elegir la llegada en el mapa" title="Elegir en el mapa"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
   </form>
   <ul id="lista-B" class="lista" aria-live="polite"></ul>
+  <div class="rodeo">
+    <label for="rodeo">Rodeo que acepto para evitar carretera</label>
+    <input id="rodeo" type="range" min="0" max="100" step="10" value="30">
+    <output id="t-rodeo" for="rodeo"></output>
+  </div>
   <p id="ayuda" class="ayuda"></p>
   <p id="estado" class="estado" role="status"></p>
   <button id="reintentar" type="button" hidden>Volver a probar</button>
-  <section id="resultado" aria-label="Ruta a pie" hidden>
-    <p class="principal"><span id="d-carretera"></span><small>de carretera, a pie</small></p>
-    <dl class="cifras">
-      <div><dt>Distancia</dt><dd id="d-distancia"></dd></div>
-      <div><dt>Tiempo sin paradas</dt><dd id="d-tiempo"></dd></div>
-      <div><dt>Subida</dt><dd id="d-subida"></dd></div>
-    </dl>
+  <section id="resultado" aria-label="Rutas" hidden>
     <ul id="avisos" class="avisos"></ul>
+    <div id="opciones" class="opciones"></div>
+    <p id="nota-opciones" class="nota"></p>
     <table class="leyenda"><tbody>
       <tr><td><span class="raya" style="background:#b3001b"></span>Carretera con posible tráfico</td><td id="d-trafico"></td></tr>
       <tr><td><span class="raya" style="background:#ff6a55"></span>Carretera posiblemente tranquila</td><td id="d-tranquila"></td></tr>
@@ -45,12 +50,13 @@
     <button id="intercambiar" type="button" style="margin-top:12px">Cambiar A por B</button>
   </section>
   <div class="pie">
-    <p>Versión de prueba. Todavía no avisa de caminos dudosos, rieras, cruces de carreteras rápidas ni de la noche.</p>
+    <p>Versión de prueba. Los tiempos son aproximados y sin paradas. Todavía no avisa de rieras, cruces de carreteras rápidas ni de la noche.</p>
     <p>No guarda tus ubicaciones. Para calcular la ruta envía A y B a BRouter, y lo que buscas a OpenStreetMap.</p>
   </div>
 </main>
 <div class="zona-mapa"><div id="mapa"></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
-<script id="perfil-pie" type="text/plain">/*PERFIL*/</script>
+<script id="perfil-pie" type="text/plain">/*PERFIL_PIE*/</script>
+<script id="perfil-bici" type="text/plain">/*PERFIL_BICI*/</script>
 <script>/*LEAFLET_JS*/</script>
 <script>/*RUTA*/</script>
 <script>/*APP*/</script>

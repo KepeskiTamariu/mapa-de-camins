@@ -28,3 +28,26 @@ test('textos', () => {
   assert.equal(Ruta.tiempoTexto(20117), '5 h 35 min');
   assert.equal(Ruta.explicarError('target island detected for section 0').tipo, 'sin-ruta');
 });
+
+const ruta = (lat, seg, trafico, km = 10) => ({ coords: [[lat, 2], [lat, 2 + km / 83]], segundos: seg, distancia: km * 1000, prohibida: false,
+  metros: { camino: 0, calle: 0, tranquila: 0, trafico } });
+test('elige hasta tres rutas y respeta el rodeo', () => {
+  const c = [ruta(42, 1000, 5000), ruta(42.01, 1200, 2500), ruta(42.02, 1900, 0)];
+  assert.deepEqual(Ruta.elegir(c, 1).rutas.map(x => x.clase), ['rapida', 'equilibrada', 'sin']);
+  const corto = Ruta.elegir(c, 0.3);
+  assert.deepEqual(corto.rutas.map(x => x.ruta.segundos), [1000, 1200]);
+  assert.equal(corto.fuera.segundos, 1900);
+  assert.equal(Ruta.elegir(c, 0).rutas.length, 1);
+});
+test('enseña una sola si son casi iguales, y nunca una prohibida', () => {
+  assert.equal(Ruta.elegir([ruta(42, 1000, 300), ruta(42, 1050, 200)], 1).rutas.length, 1);
+  assert.equal(Ruta.elegir([{ ...ruta(42, 1000, 0), prohibida: true }], 1), null);
+});
+test('permisos de bici separados de los de a pie', () => {
+  assert.ok(Ruta.prohibido({ bicycle: 'no' }, 'bici'));
+  assert.ok(!Ruta.prohibido({ bicycle: 'no' }, 'pie'));
+  assert.ok(!Ruta.prohibido({ foot: 'no' }, 'bici'));
+  assert.ok(!Ruta.prohibido({ access: 'private', vehicle: 'no', bicycle: 'yes' }, 'bici'));
+  assert.ok(Ruta.dudoso({ highway: 'path' }, 'bici'));
+  assert.ok(!Ruta.dudoso({ highway: 'path', 'mtb:scale': '1' }, 'bici'));
+});

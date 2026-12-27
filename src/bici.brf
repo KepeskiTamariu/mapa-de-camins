@@ -1,0 +1,106 @@
+# Perfil en bici (gravel/BTT) de Mapa de camins para BRouter.
+# Mismo orden de preferencia que a pie, con permisos y dificultad propios de la bici.
+# 10000 = prohibido.
+
+---context:global
+# Cuanto evita la carretera: 0 = rapida, 3 = casi sin carretera. La app lo cambia en cada calculo.
+assign nivel = 2 # %nivel% | Evitar carretera | number
+
+assign validForBikes 1
+assign turnInstructionMode 0
+assign downhillcost 0
+assign downhillcutoff 1.5
+assign uphillcost 20
+assign uphillcutoff 1.5
+
+# Para calcular el tiempo: ritmo tranquilo y firme con roce.
+assign bikerPower 100
+assign C_r 0.02
+assign maxSpeed 30
+
+---context:way
+assign turncost 0
+assign initialcost 0
+
+# "bicycle" manda sobre "vehicle", y "vehicle" sobre "access".
+assign denied
+  if bicycle=no|private|use_sidepath|permit then true
+  else if bicycle=yes|designated|permissive|destination|dismount then false
+  else if vehicle=no|private|agricultural|permit|military|emergency|psv|hov then true
+  else if vehicle=yes|permissive|destination|designated then false
+  else access=private|no|agricultural|customers|delivery|permit|military|psv|hov
+
+assign bikeok bicycle=yes|designated|permissive|destination
+
+assign toohard
+  or highway=steps|via_ferrata
+  or mtb:scale=2|3|4|5|6
+     sac_scale=demanding_mountain_hiking|alpine_hiking|demanding_alpine_hiking|difficult_alpine_hiking
+
+# Sentido contrario en una via de sentido unico.
+assign wrongway
+  if reversedirection=yes then
+    ( if oneway:bicycle=no then false
+      else if cycleway=opposite|opposite_lane|opposite_track then false
+      else or oneway=yes|true|1 and oneway= junction=roundabout )
+  else oneway=-1
+
+# Un sendero es dudoso en bici si no consta que sea apto para bici.
+assign doubtful
+  if trail_visibility=bad|horrible|no then true
+  else if smoothness=horrible|very_horrible|impassable then true
+  else if bikeok then false
+  else if mtb:scale= then true
+  else false
+
+assign info or tracktype= or smoothness= or ford= or motorroad= or estimated_traffic_class= surface=
+
+# Cuanto frena el firme.
+assign firme
+  if highway=track then
+    ( if tracktype=grade1 then 1.0 else if tracktype=grade2 then 1.1 else if tracktype=grade3 then 1.25
+      else if tracktype=grade4 then 1.5 else if tracktype=grade5 then 2.0 else 1.25 )
+  else if highway=path then 1.4
+  else 1.0
+
+# Coste de cada via segun el nivel.
+assign ctranquila
+  if equal nivel 0 then 1.0 else if equal nivel 1 then 1.5 else if equal nivel 2 then 2.2 else 4.5
+assign cdudoso
+  if equal nivel 0 then 2.2 else if equal nivel 1 then 2.4 else if equal nivel 2 then 3.2 else 5.5
+assign cterciaria
+  if equal nivel 0 then 1.3 else if equal nivel 1 then 2.5 else if equal nivel 2 then 4.5 else 11
+assign csecundaria
+  if equal nivel 0 then 1.7 else if equal nivel 1 then 4 else if equal nivel 2 then 9 else 22
+assign cprimaria
+  if equal nivel 0 then 3 else if equal nivel 1 then 8 else if equal nivel 2 then 17 else 38
+assign ccalle
+  if equal nivel 0 then 1.0 else if equal nivel 1 then 1.2 else if equal nivel 2 then 1.5 else 2
+
+assign costfactor
+  if denied then 10000
+  else if toohard then 10000
+  else if wrongway then 10000
+  else if motorroad=yes then 10000
+  else if bicycle=dismount then 5
+  else if highway=path then ( if doubtful then cdudoso else firme )
+  else if highway=footway|pedestrian|bridleway then ( if bikeok then 1.2 else 10000 )
+  else if highway=track then firme
+  else if highway=cycleway then 1.0
+  else if highway=living_street|residential|service then ccalle
+  else if highway=unclassified|road then ( if surface=unpaved|gravel|ground|dirt|compacted|fine_gravel|earth then 1.15 else ctranquila )
+  else if highway=tertiary|tertiary_link then cterciaria
+  else if highway=secondary|secondary_link then csecundaria
+  else if highway=primary|primary_link then cprimaria
+  else 10000
+
+---context:node
+assign nodedenied
+  if bicycle=no|private then true
+  else if bicycle=yes|designated|permissive|destination|dismount then false
+  else if vehicle=no|private then true
+  else access=private|no|agricultural|permit
+
+assign info or barrier= ford=
+
+assign initialcost if nodedenied then 1000000 else 0
