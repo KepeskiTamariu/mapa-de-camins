@@ -254,7 +254,8 @@
     $('t-llegada').textContent = l ? `Llegarías hacia las ${hora(l.llegada)}, sin contar pausas.` : '';
     for (const p of puestos()) {
       const m = lejania(ruta, p.m.getLatLng()).metros;
-      if (m > 100) avisos.push(`${nombreDe(p)[0].toUpperCase() + nombreDe(p).slice(1)} está a ${dist(m)} del camino más cercano por el que se puede pasar.`);
+      if (m > 500) avisos.unshift(`La ruta no llega hasta ${nombreDe(p)}: se queda a ${dist(m)}. No hay más camino en el mapa por el que se pueda pasar.`);
+      else if (m > 100) avisos.push(`${nombreDe(p)[0].toUpperCase() + nombreDe(p).slice(1)} está a ${dist(m)} del camino más cercano por el que se puede pasar.`);
     }
     $('avisos').replaceChildren(...avisos.map(t => Object.assign(document.createElement('li'), { textContent: t })));
 
@@ -268,7 +269,7 @@
       poner('o-nombre', NOMBRE[x.clase]);
       poner('o-carretera', dist(x.ruta.carretera) + ' de carretera');
       const extra = x.ruta.segundos - rapida.segundos;
-      poner('o-datos', `${Ruta.tiempoTexto(x.ruta.segundos)}${extra >= 150 ? ' (+' + Ruta.tiempoTexto(extra) + ')' : ''} · ${dist(x.ruta.distancia)} · ${Math.round(x.ruta.subida)} m de subida`);
+      poner('o-datos', `${Ruta.tiempoTexto(x.ruta.segundos)}${extra >= 150 ? ' (+' + Ruta.tiempoTexto(extra) + ')' : ''} · ${dist(x.ruta.distancia)} · ${Math.round(x.ruta.subida)} m de subida${x.ruta.confianza[0] >= 100 ? ' · ' + dist(x.ruta.confianza[0]) + ' de confianza baja' : ''}`);
       b.addEventListener('click', () => escoger(x.clase));
       return b;
     }));
@@ -277,7 +278,7 @@
     let nota = '';
     if (!calculando) {
       if (fuera) nota = `Con ${Ruta.tiempoTexto(fuera.segundos - rapida.segundos)} más que la rápida, la carretera bajaría a ${dist(fuera.carretera)}. Sube el rodeo para verla.`;
-      else if (rutas.length - !!lluvia === 1 && !faltan) nota = 'Las otras opciones salen casi iguales o no quitan carretera, así que solo enseño una.';
+      else if (rutas.length - !!lluvia === 1 && !faltan) nota = 'Las otras opciones salen casi iguales, no quitan carretera o la cambian por caminos dudosos, así que solo enseño una.';
       else if (rutas.length - !!lluvia === 2 && !faltan) nota = 'Solo hay dos opciones que se diferencien de verdad.';
     }
     $('nota-opciones').textContent = nota;

@@ -109,6 +109,17 @@ const Ruta = (() => {
 
   const vado = t => /^(yes|stepping_stones)$/.test(t.ford || '') && t.ford;
 
+  // Método MIDE, el de las guías de montaña: 5 km/h por pista o carretera, 4 por sendero y 3 si es difícil;
+  // 400 m de subida o 600 de bajada por hora. Cuenta el mayor de los dos tiempos más la mitad del menor.
+  function tiempoAPie(trechos, subida, coordenadas) {
+    const llano = trechos.reduce((h, t) => h + t.metros / 1000 / t.ritmo, 0);
+    const altura = i => coordenadas[i][2] || 0;
+    const bajada = Math.max(0, subida - (altura(coordenadas.length - 1) - altura(0)));
+    const desnivel = subida / 400 + bajada / 600;
+    return Math.round((Math.max(llano, desnivel) + Math.min(llano, desnivel) / 2) * 3600);
+  }
+  const ritmo = t => /^(demanding|alpine|difficult)/.test(t.sac_scale || '') ? 3 : /^(path|steps|bridleway)$/.test(t.highway || '') ? 4 : 5;
+
   // Cada fila de "messages" describe el tramo que TERMINA en su coordenada.
   function interpretar(geojson, modo = 'pie') {
     const f = geojson.features[0];
@@ -127,6 +138,8 @@ const Ruta = (() => {
     filas.forEach((fila, n) => {
       const via = etiquetas(fila[cVia]), nodo = etiquetas(fila[cNodo]);
       const meta = (+fila[cLat]) + ',' + (+fila[cLon]);
+      // A veces la primera fila es un trocito de menos de un metro que acaba donde empieza la ruta.
+      if (+fila[cDist] < 2 && clave(...coords[desde]) === meta && n < filas.length - 1) return;
       let hasta = desde + 1;
       while (hasta < coords.length && clave(...coords[hasta]) !== meta) hasta++;
       if (n === filas.length - 1) hasta = coords.length - 1;
@@ -141,7 +154,7 @@ const Ruta = (() => {
       else tramos.push({ tipo: tp, puntos });
       // Una puerta solo afecta al último trocito, no a todo el tramo que llega hasta ella.
       trechos.push({
-        puntos: puntos.slice(), inicio: km, metros: +fila[cDist], tipo: tp, via: via.highway || '',
+        puntos: puntos.slice(), inicio: km, metros: +fila[cDist], tipo: tp, via: via.highway || '', ritmo: ritmo(via),
         salva: (!!via.bridge && via.bridge !== 'no') || (!!via.tunnel && via.tunnel !== 'no'),
         vado: vado(via) || '', vadoFin: vado(nodo) || ''
       });
@@ -165,7 +178,7 @@ const Ruta = (() => {
       coords, tramos, metros, trechos, partes, confianza: metrosConf, prohibida: cortado, desmontar,
       distancia: +p['track-length'],
       subida: +p['filtered ascend'],
-      segundos: +p['total-time'],
+      segundos: modo === 'pie' ? tiempoAPie(trechos, +p['filtered ascend'], f.geometry.coordinates) : +p['total-time'],
       carretera: metros.tranquila + metros.trafico
     };
   }
@@ -207,12 +220,14 @@ const Ruta = (() => {
     return total ? si / total : 1;
   }
 
-  // La carretera con tráfico pesa el doble que la tranquila.
-  const peso = r => r.metros.tranquila + 2 * r.metros.trafico;
+  // De mejor a peor: carretera tranquila, camino dudoso y carretera con tráfico.
+  const metrosDudosos = r => r.partes.reduce((a, p) => a + (p.nivel === 0 && (p.tipo === 'camino' || p.tipo === 'calle') ? p.metros : 0), 0);
+  const peso = r => r.metros.tranquila + 1.5 * metrosDudosos(r) + 2 * r.metros.trafico;
 
   function parecidas(a, b) {
     const comun = Math.min(compartido(a, b), compartido(b, a));
-    const pocaDiferencia = Math.abs(peso(a) - peso(b)) < Math.max(400, a.distancia * 0.03);
+    const margen = Math.max(400, a.distancia * 0.03);
+    const pocaDiferencia = Math.abs(peso(a) - peso(b)) < margen && Math.abs(a.carretera - b.carretera) < margen;
     return comun > 0.95 ? Math.abs(peso(a) - peso(b)) < 1000 : comun > 0.7 && pocaDiferencia;
   }
 
@@ -237,7 +252,7 @@ const Ruta = (() => {
     }
     // Una opción con bastante menos carretera que queda fuera del límite.
     const mejor = menos(validas);
-    const fuera = !dentro.includes(mejor) && peso(sin) - peso(mejor) > 400 && !parecidas(mejor, sin) ? mejor : null;
+    const fuera = !dentro.includes(mejor) && sin.carretera - mejor.carretera > 400 && !parecidas(mejor, sin) ? mejor : null;
     return { rutas, fuera, rapida };
   }
 

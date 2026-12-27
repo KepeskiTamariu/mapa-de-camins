@@ -30,7 +30,7 @@ test('textos', () => {
 });
 
 const ruta = (lat, seg, trafico, km = 10) => ({ coords: [[lat, 2], [lat, 2 + km / 83]], segundos: seg, distancia: km * 1000, prohibida: false,
-  metros: { camino: 0, calle: 0, tranquila: 0, trafico } });
+  carretera: trafico, metros: { camino: 0, calle: 0, tranquila: 0, trafico }, partes: [] });
 test('elige hasta tres rutas y respeta el rodeo', () => {
   const c = [ruta(42, 1000, 5000), ruta(42.01, 1200, 2500), ruta(42.02, 1900, 0)];
   assert.deepEqual(Ruta.elegir(c, 1).rutas.map(x => x.clase), ['rapida', 'equilibrada', 'sin']);
@@ -110,4 +110,24 @@ test('GPX con marcas y sin caracteres rotos', () => {
 test('cada trecho conserva solo sus puntos', () => {
   const r = Ruta.interpretar(geo([['2001000', '42000000', '80', 'highway=track', ''], ['2002000', '42000000', '80', 'highway=path', ''], ['2003000', '42000000', '90', 'highway=track', '']]));
   assert.deepEqual(r.trechos.map(t => t.puntos.length), [2, 2, 2]);
+});
+
+test('tiempo a pie con el método MIDE', () => {
+  const g = geo([['2003000', '42000000', '4000', 'highway=path', '']]);
+  g.features[0].properties['filtered ascend'] = '800';
+  g.features[0].geometry.coordinates[3][2] = 800;
+  assert.equal(Ruta.interpretar(g).segundos, 2.5 * 3600); // 2 h de subida y la mitad de 1 h de llano
+  assert.equal(Ruta.interpretar(g, 'bici').segundos, 200);
+});
+
+test('admite una primera fila sin longitud en el punto de salida', () => {
+  const r = Ruta.interpretar(geo([['2000000', '42000000', '0', 'highway=track', ''], ['2003000', '42000000', '250', 'highway=track', '']]));
+  assert.equal(r.metros.camino, 250);
+});
+
+test('prefiere un camino fiable a uno dudoso aunque ninguno tenga carretera', () => {
+  const r = (coord, segundos, nivel) => ({ coords: [[42, coord], [42.02, coord]], distancia: 6000, segundos, carretera: 0, prohibida: false,
+    metros: { camino: 6000, calle: 0, tranquila: 0, trafico: 0 }, partes: [{ nivel, tipo: 'camino', metros: 6000 }] });
+  const dudosa = r(2, 6000, 0), fiable = r(2.05, 7000, 2);
+  assert.deepEqual(Ruta.elegir([dudosa, fiable], 0.5).rutas.map(x => x.ruta), [dudosa, fiable]);
 });
