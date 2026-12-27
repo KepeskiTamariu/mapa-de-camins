@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://geoserveis.icgc.cat; connect-src https://brouter.de https://nominatim.openstreetmap.org">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://geoserveis.icgc.cat https://gis.miteco.gob.es; connect-src https://geoserveis.icgc.cat https://gis.miteco.gob.es https://brouter.de https://nominatim.openstreetmap.org">
 <title>Mapa de camins</title>
 <style>/* required styles */
 
@@ -708,6 +708,10 @@ button:disabled { opacity: .5; cursor: wait; }
 .rodeo label { font-weight: 600; font-size: 15px; }
 .rodeo input { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--azul); }
 .rodeo output { color: var(--suave); font-size: 14px; }
+.salida { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; font-size: 15px; }
+.salida input { min-height: 44px; padding: 0 6px; border: 1px solid #a9b3bd; border-radius: 8px; background: #fff; }
+.principal { width: 100%; margin-top: 8px; background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 650; }
+.principal:hover { background: #154c9e; }
 .opciones { display: grid; gap: 8px; margin-top: 10px; }
 .opciones button { text-align: left; padding: 9px 12px; display: grid; grid-template-columns: 1fr auto; column-gap: 8px; }
 .opciones [aria-pressed=true] { border-color: var(--azul); box-shadow: inset 0 0 0 1px var(--azul); background: #f2f7ff; }
@@ -731,6 +735,9 @@ button:disabled { opacity: .5; cursor: wait; }
 .fila.activa input { border-color: var(--azul); box-shadow: 0 0 0 1px var(--azul); }
 .anadir { display: block; width: calc(100% - 34px); margin-left: 34px; border: 1.5px dashed var(--azul); color: var(--azul); font-weight: 650; }
 .acciones { display: flex; flex-wrap: wrap; gap: 0 14px; margin-left: 28px; }
+.vistas { grid-template-columns: repeat(3, 1fr); }
+.vistas button { padding: 0 4px; }
+.vistas button:nth-child(2) { border-radius: 0; }
 .vistas { margin: 14px 0 4px; }
 .foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
 .barra { display: flex; height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; }
@@ -774,6 +781,12 @@ details[open] summary::before { transform: rotate(90deg); }
     <input id="rodeo" type="range" min="0" max="100" step="10" value="30">
     <output id="t-rodeo" for="rodeo"></output>
   </div>
+  <div class="salida">
+    <span>Salgo el</span>
+    <input id="fecha" type="date" aria-label="Día de salida">
+    <span>a las</span>
+    <input id="hora" type="time" value="09:00" aria-label="Hora de salida">
+  </div>
   <p id="ayuda" class="ayuda"></p>
   <p id="estado" class="estado" role="status"></p>
   <button id="reintentar" type="button" hidden>Volver a probar</button>
@@ -781,9 +794,12 @@ details[open] summary::before { transform: rotate(90deg); }
     <ul id="avisos" class="avisos"></ul>
     <div id="opciones" class="opciones"></div>
     <p id="nota-opciones" class="nota"></p>
+    <p id="t-llegada" class="nota"></p>
+    <button id="gpx" class="principal" type="button">Descargar GPX para OsmAnd</button>
     <div class="modos vistas" role="group" aria-label="Qué colores ver en el mapa">
       <button id="vista-carretera" type="button" aria-pressed="true">Carretera</button>
       <button id="vista-confianza" type="button" aria-pressed="false">Confianza</button>
+      <button id="vista-agua" type="button" aria-pressed="false">Agua</button>
     </div>
     <div id="panel-carretera">
     <table class="leyenda"><tbody>
@@ -792,6 +808,21 @@ details[open] summary::before { transform: rotate(90deg); }
       <tr><td><span class="raya" style="background:#5d6673"></span>Calle o acceso</td><td id="d-calle"></td></tr>
       <tr><td><span class="raya" style="background:#1b5fc4"></span>Camino, pista o sendero</td><td id="d-camino"></td></tr>
     </tbody></table>
+      <h2>Cruces de carreteras rápidas</h2>
+      <p id="t-rapidas" class="nota"></p>
+      <ul id="l-rapidas" class="revisar"></ul>
+    </div>
+    <div id="panel-agua" hidden>
+      <button id="lluvia" class="principal" type="button">Ha llovido: buscar alternativa</button>
+      <p id="t-lluvia" class="nota" role="status"></p>
+      <h2>Posibles cruces de riera</h2>
+      <p id="t-agua" class="nota"></p>
+      <ul id="l-agua" class="revisar"></ul>
+      <details id="d-bajo" hidden><summary>Rieras que pasan por debajo</summary><p class="nota">Con una crecida, el agua puede saltar por encima.</p><ul id="l-bajo" class="revisar"></ul></details>
+      <h2>Zonas inundables</h2>
+      <p id="t-zonas" class="nota"></p>
+      <ul id="l-zonas" class="revisar"></ul>
+      <p class="nota">En morado, en el mapa, las zonas que se inundan de media cada 100 años o menos. Los mapas no incluyen todas las rieras pequeñas. No cruces nunca si baja agua con fuerza.</p>
     </div>
     <div id="panel-confianza" hidden>
       <div class="barra" aria-hidden="true"><i id="b-2" style="background:#14804a"></i><i id="b-1" style="background:#d07a00"></i><i id="b-0" style="background:#7a1fa2"></i></div>
@@ -808,8 +839,8 @@ details[open] summary::before { transform: rotate(90deg); }
     </div>
   </section>
   <div class="pie">
-    <p>Versión de prueba. Los tiempos son aproximados y sin paradas. Todavía no avisa de rieras, cruces de carreteras rápidas ni de la noche.</p>
-    <p>No guarda tus ubicaciones. Para calcular la ruta envía los puntos a BRouter, y lo que buscas a OpenStreetMap.</p>
+    <p>Versión de prueba. Los tiempos son aproximados y sin pausas. Los avisos dependen de lo que hay en los mapas: puede faltar alguno.</p>
+    <p>No guarda tus ubicaciones. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
   </div>
 </main>
 <div class="zona-mapa"><div id="mapa"></div><button id="foto" class="foto" type="button">Ver foto aérea</button><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
@@ -820,6 +851,9 @@ details[open] summary::before { transform: rotate(90deg); }
 ---context:global
 # Cuanto evita la carretera: 0 = rapida, 3 = casi sin carretera. La app lo cambia en cada calculo.
 assign nivel = 2 # %nivel% | Evitar carretera | number
+
+# 1 = ha llovido: los vados salen muy caros.
+assign lluvia = 0 # %lluvia% | Ha llovido | number
 
 assign validForFoot 1
 assign turnInstructionMode 0
@@ -852,7 +886,7 @@ assign doubtful
   else and surface= and sac_scale= trail_visibility=
 
 # Solo para que BRouter devuelva estos datos junto a la ruta.
-assign info or informal= or tracktype= or smoothness= or ford= or motorroad= estimated_traffic_class=
+assign info or bridge= or tunnel= or informal= or tracktype= or smoothness= or ford= or motorroad= estimated_traffic_class=
 
 # Pista sin ningun dato de estado ni senalizacion.
 assign sindatos
@@ -877,6 +911,7 @@ assign costfactor
   if denied then 10000
   else if toohard then 10000
   else if motorroad=yes then 10000
+  else if ( and equal lluvia 1 ford=yes|stepping_stones ) then 60
   else if highway=path then ( if doubtful then cdudoso else 1.0 )
   else if highway=footway|pedestrian|bridleway|steps then 1.05
   else if highway=track then ( if tracktype=grade5 then 1.25 else if sindatos then 1.3 else 1.0 )
@@ -896,7 +931,10 @@ assign nodedenied
 
 assign info or barrier= ford=
 
-assign initialcost if nodedenied then 1000000 else 0
+assign initialcost
+  if nodedenied then 1000000
+  else if ( and equal lluvia 1 ford=yes|stepping_stones ) then 6000
+  else 0
 </script>
 <script id="perfil-bici" type="text/plain"># Perfil en bici (gravel/BTT) de Mapa de camins para BRouter.
 # Mismo orden de preferencia que a pie, con permisos y dificultad propios de la bici.
@@ -905,6 +943,9 @@ assign initialcost if nodedenied then 1000000 else 0
 ---context:global
 # Cuanto evita la carretera: 0 = rapida, 3 = casi sin carretera. La app lo cambia en cada calculo.
 assign nivel = 2 # %nivel% | Evitar carretera | number
+
+# 1 = ha llovido: los vados salen muy caros.
+assign lluvia = 0 # %lluvia% | Ha llovido | number
 
 assign validForBikes 1
 assign turnInstructionMode 0
@@ -957,7 +998,7 @@ assign rutabici
   or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes or route_bicycle_lcn=yes
   or route_bicycle_mtb=yes or route_mtb_=yes or route_mtb_lcn=yes or route_mtb_mtb=yes or route_mtb_ncn=yes route_mtb_rcn=yes
 
-assign info or informal= or tracktype= or smoothness= or ford= or motorroad= or estimated_traffic_class= surface=
+assign info or bridge= or tunnel= or informal= or tracktype= or smoothness= or ford= or motorroad= or estimated_traffic_class= surface=
 
 # Cuanto frena el firme.
 assign firme
@@ -987,6 +1028,7 @@ assign costfactor
   else if toohard then 10000
   else if wrongway then 10000
   else if motorroad=yes then 10000
+  else if ( and equal lluvia 1 ford=yes|stepping_stones ) then 60
   else if bicycle=dismount then 5
   else if highway=path then ( if doubtful then cdudoso else firme )
   else if highway=footway|pedestrian|bridleway then ( if bikeok then 1.2 else 10000 )
@@ -1008,7 +1050,10 @@ assign nodedenied
 
 assign info or barrier= ford=
 
-assign initialcost if nodedenied then 1000000 else 0
+assign initialcost
+  if nodedenied then 1000000
+  else if ( and equal lluvia 1 ford=yes|stepping_stones ) then 6000
+  else 0
 </script>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -1125,6 +1170,8 @@ const Ruta = (() => {
     return { nivel, motivo };
   }
 
+  const vado = t => /^(yes|stepping_stones)$/.test(t.ford || '') && t.ford;
+
   // Cada fila de "messages" describe el tramo que TERMINA en su coordenada.
   function interpretar(geojson, modo = 'pie') {
     const f = geojson.features[0];
@@ -1139,7 +1186,7 @@ const Ruta = (() => {
     const tramos = [];
     const metros = { camino: 0, calle: 0, tranquila: 0, trafico: 0 };
     let desde = 0, cortado = false, desmontar = 0, km = 0;
-    const partes = [], metrosConf = [0, 0, 0];
+    const trechos = [], partes = [], metrosConf = [0, 0, 0];
     filas.forEach((fila, n) => {
       const via = etiquetas(fila[cVia]), nodo = etiquetas(fila[cNodo]);
       const meta = (+fila[cLat]) + ',' + (+fila[cLon]);
@@ -1156,6 +1203,11 @@ const Ruta = (() => {
       if (ultimo && ultimo.tipo === tp) ultimo.puntos.push(...puntos.slice(1));
       else tramos.push({ tipo: tp, puntos });
       // Una puerta solo afecta al último trocito, no a todo el tramo que llega hasta ella.
+      trechos.push({
+        puntos: puntos.slice(), inicio: km, metros: +fila[cDist], tipo: tp, via: via.highway || '',
+        salva: (!!via.bridge && via.bridge !== 'no') || (!!via.tunnel && via.tunnel !== 'no'),
+        vado: vado(via) || '', vadoFin: vado(nodo) || ''
+      });
       const total = +fila[cDist], sinPuerta = confianza(via, {}, modo), conPuerta = confianza(via, nodo, modo);
       const cola = conPuerta.motivo !== sinPuerta.motivo && puntos.length > 2 ? Math.min(total, metrosEntre(...puntos.slice(-2))) : 0;
       const trozos = cola ? [[sinPuerta, puntos.slice(0, -1), total - cola], [conPuerta, puntos.slice(-2), cola]] : [[conPuerta, puntos, total]];
@@ -1172,7 +1224,8 @@ const Ruta = (() => {
     });
 
     return {
-      coords, tramos, metros, partes, confianza: metrosConf, prohibida: cortado, desmontar,
+      alturas: f.geometry.coordinates.map(c => c[2]),
+      coords, tramos, metros, trechos, partes, confianza: metrosConf, prohibida: cortado, desmontar,
       distancia: +p['track-length'],
       subida: +p['filtered ascend'],
       segundos: +p['total-time'],
@@ -1268,6 +1321,18 @@ const Ruta = (() => {
     return Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
   }
 
+  // marcas: [{ p: [lat, lon], nombre }]
+  function gpx(ruta, titulo, marcas = []) {
+    const x = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
+    const pt = (tag, p, dentro) => `<${tag} lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${dentro}</${tag}>`;
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Mapa de camins" xmlns="http://www.topografix.com/GPX/1/1">\n'
+      + `<metadata><name>${x(titulo)}</name><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>\n`
+      + marcas.map(m => pt('wpt', m.p, `<name>${x(m.nombre)}</name>`)).join('\n')
+      + `\n<trk><name>${x(titulo)}</name><trkseg>\n`
+      + ruta.coords.map((p, i) => pt('trkpt', p, ruta.alturas[i] == null ? '' : `<ele>${ruta.alturas[i]}</ele>`)).join('\n')
+      + '\n</trkseg></trk></gpx>\n';
+  }
+
   function explicarError(texto) {
     const t = (texto || '').toLowerCase();
     if (/position not mapped/.test(t))
@@ -1281,15 +1346,233 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, explicarError };
+  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;
+</script>
+<script>// Busca en el mapa del ICGC los cruces con rieras y carreteras rápidas. Sin red: recibe las teselas ya descargadas.
+const Riesgos = (() => {
+  const Z = 14;
+
+  // Lector mínimo de teselas vectoriales (formato Mapbox Vector Tile). Solo líneas de las capas pedidas.
+  function leerTesela(bytes, x, y, capas) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), utf = new TextDecoder();
+    const campos = (ini, fin, fn) => {
+      let i = ini;
+      const varint = () => { let r = 0, k = 1, b; do { b = bytes[i++]; r += (b & 127) * k; k *= 128; } while (b > 127); return r; };
+      while (i < fin) {
+        const c = varint(), n = Math.floor(c / 8), t = c & 7;
+        if (t === 0) fn(n, varint());
+        else if (t === 2) { const l = varint(); fn(n, null, i, i + l); i += l; }
+        else if (t === 5) { fn(n, dv.getFloat32(i, true)); i += 4; }
+        else if (t === 1) { fn(n, dv.getFloat64(i, true)); i += 8; }
+        else throw new Error('tesela');
+      }
+    };
+    const enteros = (ini, fin) => {
+      const out = [];
+      let i = ini;
+      while (i < fin) { let r = 0, k = 1, b; do { b = bytes[i++]; r += (b & 127) * k; k *= 128; } while (b > 127); out.push(r); }
+      return out;
+    };
+    const salida = [];
+    campos(0, bytes.length, (n, _, a, b) => {
+      if (n !== 3) return;
+      let nombre = '', extent = 4096;
+      const rasgos = [], claves = [], valores = [];
+      campos(a, b, (m, v, c, d) => {
+        if (m === 1) nombre = utf.decode(bytes.subarray(c, d));
+        else if (m === 2) rasgos.push([c, d]);
+        else if (m === 3) claves.push(utf.decode(bytes.subarray(c, d)));
+        else if (m === 4) { let val = null; campos(c, d, (q, w, e, f) => { val = q === 1 ? utf.decode(bytes.subarray(e, f)) : w; }); valores.push(val); }
+        else if (m === 5) extent = v;
+      });
+      if (!capas.includes(nombre)) return;
+      const mundo = 2 ** Z;
+      const punto = (px, py) => {
+        const lon = (x + px / extent) / mundo * 360 - 180;
+        const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + py / extent) / mundo))) * 180 / Math.PI;
+        return [lat, lon];
+      };
+      for (const [c, d] of rasgos) {
+        let tipo = 0, geo = [];
+        const p = {};
+        campos(c, d, (q, w, e, f) => {
+          if (q === 2) { const t = enteros(e, f); for (let i = 0; i < t.length; i += 2) p[claves[t[i]]] = valores[t[i + 1]]; }
+          else if (q === 3) tipo = w;
+          else if (q === 4) geo = enteros(e, f);
+        });
+        if (tipo !== 2) continue;
+        let px = 0, py = 0, linea = null;
+        const zz = v => v % 2 ? -(v + 1) / 2 : v / 2;
+        for (let i = 0; i < geo.length;) {
+          const orden = geo[i] & 7, veces = geo[i++] >> 3;
+          for (let k = 0; k < veces && orden < 7; k++) {
+            px += zz(geo[i++]); py += zz(geo[i++]);
+            if (orden === 1) salida.push({ capa: nombre, p, puntos: linea = [punto(px, py)] });
+            else linea.push(punto(px, py));
+          }
+        }
+      }
+    });
+    return salida;
+  }
+
+  const teselaDe = ([lat, lon]) => {
+    const n = 2 ** Z, r = lat * Math.PI / 180;
+    return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n)];
+  };
+  function teselas(coords) {
+    const s = new Set();
+    for (let i = 0; i < coords.length; i++) {
+      s.add(teselaDe(coords[i]).join('/'));
+      if (i) { // tramos largos que saltan una tesela
+        const [a, b] = [coords[i - 1], coords[i]], n = Math.ceil(metros(a, b) / 400);
+        for (let k = 1; k < n; k++) s.add(teselaDe([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]).join('/'));
+      }
+    }
+    return [...s];
+  }
+
+  const metros = (a, b) => Math.hypot((b[0] - a[0]) * 111200, (b[1] - a[1]) * 111200 * Math.cos(a[0] * Math.PI / 180));
+
+  // Punto donde se cortan dos segmentos, o null. t = posición dentro del primero.
+  function corte(a, b, c, d) {
+    const rx = b[1] - a[1], ry = b[0] - a[0], sx = d[1] - c[1], sy = d[0] - c[0], den = rx * sy - ry * sx;
+    if (!den) return null;
+    const t = ((c[1] - a[1]) * sy - (c[0] - a[0]) * sx) / den, u = ((c[1] - a[1]) * ry - (c[0] - a[0]) * rx) / den;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { t, p: [a[0] + ry * t, a[1] + rx * t] } : null;
+  }
+
+  // Ángulo entre dos segmentos (0-90). Si es pequeño, la ruta va por la carretera, no la cruza.
+  function angulo(a, b, c, d) {
+    const k = Math.cos(a[0] * Math.PI / 180), g = (p, q) => Math.atan2(q[0] - p[0], (q[1] - p[1]) * k) * 180 / Math.PI;
+    const x = Math.abs(g(a, b) - g(c, d)) % 180;
+    return Math.min(x, 180 - x);
+  }
+
+  const RAPIDA = /^(motorway|trunk|primary|secondary)$/;
+  const nombreLimpio = s => (s || '').trim();
+
+  // Rejilla para no comparar cada tramo con todas las líneas.
+  function rejilla(lineas) {
+    const g = new Map(), T = 0.002;
+    const celdas = (a, b, fn) => {
+      for (let i = Math.floor(Math.min(a[0], b[0]) / T); i <= Math.floor(Math.max(a[0], b[0]) / T); i++)
+        for (let j = Math.floor(Math.min(a[1], b[1]) / T); j <= Math.floor(Math.max(a[1], b[1]) / T); j++) fn(i + ',' + j);
+    };
+    for (const l of lineas) for (let i = 1; i < l.puntos.length; i++) {
+      const s = { a: l.puntos[i - 1], b: l.puntos[i], l };
+      celdas(s.a, s.b, k => g.has(k) ? g.get(k).push(s) : g.set(k, [s]));
+    }
+    return (a, b) => { const r = new Set(); celdas(a, b, k => (g.get(k) || []).forEach(s => r.add(s))); return r; };
+  }
+
+  function cruces(ruta, lineas) {
+    const cerca = rejilla(lineas.filter(l => l.capa === 'waterway' ? /^(river|stream)$/.test(l.p.class) : !l.p.brunnel && RAPIDA.test(l.p.class)));
+    // Un puente del mapa del ICGC junto al cruce también cuenta como puente.
+    const puentes = rejilla(lineas.filter(l => l.capa === 'transportation' && l.p.brunnel === 'bridge'));
+    const agua = [], bajo = [], rapidas = []; // bajo: rieras que el mapa da por canalizadas bajo el camino
+    const mete = (lista, x, sep) => {
+      const igual = lista.find(y => (y.km - x.km < sep && x.km - y.km < sep) || metros(y.p, x.p) < sep);
+      if (!igual) lista.push(x);
+      else { if (x.vado) igual.vado = x.vado; if (!igual.nombre) igual.nombre = x.nombre; }
+    };
+    ruta.trechos.forEach((t, n) => {
+      const porRapida = [t, ruta.trechos[n - 1], ruta.trechos[n + 1]].some(v => v && RAPIDA.test(v.via.replace('_link', '')));
+      let km = t.inicio;
+      for (let i = 1; i < t.puntos.length; i++) {
+        const a = t.puntos[i - 1], b = t.puntos[i], largo = metros(a, b);
+        if (!t.salva) for (const s of cerca(a, b)) {
+          const c = corte(a, b, s.a, s.b);
+          if (!c) continue;
+          const x = { p: c.p, km: km + largo * c.t, nombre: nombreLimpio(s.l.p.name) };
+          if (s.l.capa === 'waterway') {
+            const d = 0.00025, junto = [...puentes([c.p[0] - d, c.p[1] - d], [c.p[0] + d, c.p[1] + d])];
+            if (junto.some(q => corte(a, b, q.a, q.b) || Math.min(metros(q.a, c.p), metros(q.b, c.p)) < 20)) continue;
+            mete(s.l.p.brunnel === 'tunnel' ? bajo : agua, { ...x, rio: s.l.p.class === 'river' }, 40);
+          } else if (!porRapida && angulo(a, b, s.a, s.b) > 35) mete(rapidas, { ...x, clase: s.l.p.class, nombre: nombreLimpio(s.l.p.ref || s.l.p.codi_via) || x.nombre }, 60);
+        }
+        km += largo;
+      }
+      const fin = t.puntos[t.puntos.length - 1];
+      if (t.vado) mete(agua, { p: t.puntos[0], km: t.inicio, nombre: '', vado: t.vado }, 40);
+      if (t.vadoFin) mete(agua, { p: fin, km: t.inicio + t.metros, nombre: '', vado: t.vadoFin }, 40);
+    });
+    const orden = (x, y) => x.km - y.km;
+    return { agua: agua.sort(orden), bajo: bajo.sort(orden), rapidas: rapidas.sort(orden) };
+  }
+
+  // Partes de la ruta en zona inundable. nivel(punto) da 10, 100, 500 o 0. Los puentes no cuentan.
+  function zonas(ruta, nivel) {
+    const out = [];
+    let z = null, vacio = 0;
+    for (const t of ruta.trechos) {
+      let km = t.inicio;
+      for (let i = 1; i < t.puntos.length; i++) {
+        const a = t.puntos[i - 1], b = t.puntos[i], largo = metros(a, b), n = Math.max(1, Math.round(largo / 10));
+        for (let k = 0; k < n; k++) {
+          const p = [a[0] + (b[0] - a[0]) * (k + 0.5) / n, a[1] + (b[1] - a[1]) * (k + 0.5) / n], q = t.salva ? 0 : nivel(p);
+          if (q && z && z.q === q && vacio < 50) { z.metros += largo / n; z.puntos.push(p); vacio = 0; }
+          else if (q) { out.push(z = { q, inicio: km + largo * k / n, metros: largo / n, puntos: [p] }); vacio = 0; }
+          else vacio += largo / n;
+        }
+        km += largo;
+      }
+    }
+    return out.filter(x => x.metros >= 20);
+  }
+
+  // Cuánta agua hay en una ruta: un cruce sin puente pesa como 200 m de zona inundable frecuente.
+  const riesgo = r => (r.cruces ? r.cruces.agua.length : 0) + (r.zonas || []).reduce((s, z) => s + z.metros / (z.q === 10 ? 200 : z.q === 100 ? 500 : Infinity), 0);
+
+  // Círculos que BRouter debe esquivar si puede, lejos de los puntos que ha puesto el usuario.
+  function nogos(ruta, sitios) {
+    const lista = (ruta.cruces ? ruta.cruces.agua : []).map(x => ({ p: x.p, radio: 25, peso: 400 }));
+    for (const z of ruta.zonas || []) if (z.q <= 100) for (let i = 0; i < z.puntos.length; i += 6) lista.push({ p: z.puntos[i], radio: 30, peso: 5 });
+    return lista.filter(x => sitios.every(s => metros(s, x.p) > 60));
+  }
+
+  return { zonas, riesgo, nogos, Z, leerTesela, teselas, cruces, metros };
+})();
+if (typeof module !== 'undefined') module.exports = Riesgos;
+</script>
+<script>// Horas de sol calculadas en el propio navegador (fórmulas de la NOAA, error de uno o dos minutos).
+const Sol = (() => {
+  const R = Math.PI / 180, DIA = 86400000;
+  // altura: -0.833 = puesta de sol; -6 = ya es de noche a efectos prácticos.
+  function horas(fecha, lat, lon, altura = -0.833) {
+    const medio = new Date(fecha); medio.setHours(12, 0, 0, 0);
+    const n = Math.round(medio / DIA + 2440587.5 - 2451545 + lon / 360);
+    const j = n - lon / 360;
+    const M = (357.5291 + 0.98560028 * j) % 360;
+    const C = 1.9148 * Math.sin(M * R) + 0.02 * Math.sin(2 * M * R) + 0.0003 * Math.sin(3 * M * R);
+    const L = (M + C + 180 + 102.9372) % 360;
+    const paso = 2451545 + j + 0.0053 * Math.sin(M * R) - 0.0069 * Math.sin(2 * L * R);
+    const dec = Math.asin(Math.sin(L * R) * Math.sin(23.44 * R));
+    const w = Math.acos((Math.sin(altura * R) - Math.sin(lat * R) * Math.sin(dec)) / (Math.cos(lat * R) * Math.cos(dec))) / R;
+    const aFecha = jd => new Date((jd - 2440587.5) * DIA);
+    return { sale: aFecha(paso - w / 360), pone: aFecha(paso + w / 360) };
+  }
+
+  // Compara un recorrido con la luz del día. Devuelve null si todo va con luz y margen.
+  function aviso(salida, segundos, lat, lon) {
+    const llegada = new Date(+salida + segundos * 1000);
+    const hoy = horas(salida, lat, lon), oscuro = horas(salida, lat, lon, -6).pone, claro = horas(salida, lat, lon, -6).sale;
+    if (llegada > oscuro) return { tipo: 'noche', llegada, pone: hoy.pone, parte: Math.min(1, (llegada - Math.max(+oscuro, +salida)) / (llegada - salida)) };
+    if (salida < claro) return { tipo: 'madrugada', llegada, sale: hoy.sale };
+    if (llegada > +hoy.pone - 45 * 60000) return { tipo: 'justo', llegada, pone: hoy.pone };
+    return { tipo: 'bien', llegada, pone: hoy.pone };
+  }
+  return { horas, aviso };
+})();
+if (typeof module !== 'undefined') module.exports = Sol;
 </script>
 <script>(() => {
   const BROUTER = 'https://brouter.de/brouter';
   const PERFIL = { pie: document.getElementById('perfil-pie').textContent, bici: document.getElementById('perfil-bici').textContent };
   const NIVELES = [0, 3, 2, 1]; // 0 = rápida, 3 = casi sin carretera
-  const NOMBRE = { rapida: 'Rápida', equilibrada: 'Equilibrada', sin: 'Casi sin carretera' };
+  const NOMBRE = { rapida: 'Rápida', equilibrada: 'Equilibrada', sin: 'Casi sin carretera', lluvia: 'Tras la lluvia' };
   const CATALUNYA = L.latLngBounds([40.45, 0.10], [42.95, 3.45]);
   const COLOR = { camino: '#1b5fc4', calle: '#5d6673', tranquila: '#ff6a55', trafico: '#b3001b' };
   const $ = id => document.getElementById(id);
@@ -1302,6 +1585,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     maxZoom: 19, attribution: (capaIcgc === 'orto' ? 'Foto' : 'Mapa') + ' © <a href="https://www.icgc.cat">ICGC</a> (CC BY) · Caminos © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rutas: BRouter'
   }).on('tileerror', () => { $('aviso-mapa').hidden = false; }).on('tileload', () => { $('aviso-mapa').hidden = true; });
   const capaMapa = fondo('topografic').addTo(mapa), capaFoto = fondo('orto');
+  const capaAgua = L.tileLayer.wms('https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q100/wms', { layers: 'Zi_laminas_q100', format: 'image/png', transparent: true, opacity: 0.55, zIndex: 5, attribution: 'Zonas inundables © MITECO (CC BY)' });
 
   const CONFIANZA = [{ nombre: 'baja', color: '#7a1fa2' }, { nombre: 'media', color: '#d07a00' }, { nombre: 'alta', color: '#14804a' }];
   const MAX_PARADAS = 8;
@@ -1421,7 +1705,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     clearTimeout(espera);
     turno++;
     if (control) control.abort();
-    candidatas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
+    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
     limpiarRuta();
     if (!completos()) {
       subirPerfil(modo).catch(() => {});
@@ -1449,14 +1733,14 @@ if (typeof module !== 'undefined') module.exports = Ruta;
   }
 
   // Devuelve { ruta } o { fallo }. BRouter rechaza a veces una petición y la acepta poco después.
-  async function pedirRuta(sitios, m, nivel, signal) {
+  async function pedirRuta(sitios, m, nivel, signal, extra = '') {
     let fallo;
     for (let intento = 0; intento < 3; intento++) {
       if (intento) await dormir(3000 * intento);
       if (signal.aborted) return {};
       try {
         await subirPerfil(m);
-        const r = await fetch(`${BROUTER}?lonlats=${sitios.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join('|')}&profile=${idPerfil[m]}&alternativeidx=0&format=geojson&profile:nivel=${nivel}`,
+        const r = await fetch(`${BROUTER}?lonlats=${sitios.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join('|')}&profile=${idPerfil[m]}&alternativeidx=0&format=geojson&profile:nivel=${nivel}${extra}`,
           { signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]) });
         const texto = await r.text();
         let datos = null;
@@ -1486,7 +1770,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     for (const nivel of NIVELES) {
       const res = await pedirRuta(sitios, m, nivel, signal);
       if (mio !== turno) return;
-      if (res.ruta) candidatas.push(res.ruta);
+      if (res.ruta) { res.ruta.nivel = nivel; candidatas.push(res.ruta); }
       else {
         fallo = res.fallo;
         faltan = true;
@@ -1511,6 +1795,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     const sel = Ruta.elegir(candidatas, rodeo(), modo);
     if (!sel) return estado('Las rutas encontradas pasan por algún tramo privado o prohibido, así que no las enseño. Prueba a mover un punto.', true);
     const { rutas, fuera, rapida } = sel;
+    if (lluvia) rutas.push({ clase: 'lluvia', ruta: lluvia });
     const actual = rutas.find(x => x.clase === elegida) || rutas[rutas.length - 1];
     const ruta = actual.ruta;
     estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
@@ -1519,13 +1804,24 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     if (ruta !== dibujada) { foco = null; mapa.closePopup(); }
     dibujada = ruta;
     otras = rutas.filter(x => x !== actual);
+    // Con el cálculo en marcha solo se comprueba lo que se está mirando al acabar, para no pedir de más.
+    if (!calculando && !ruta.analizada) analizar(ruta).then(() => { if (dibujada === ruta) pintar(); });
     dibujar();
 
     const dist = Ruta.distanciaTexto, avisos = [];
     const [baja, media, alta] = ruta.confianza;
+    const l = luz(ruta), c = ruta.cruces, z = ruta.zonas;
+    if (l && l.tipo === 'noche') avisos.push(`Posible llegada de noche: hacia las ${hora(l.llegada)}, y el sol se pone a las ${hora(l.pone)}. Irías a oscuras unos ${dist(ruta.distancia * l.parte)}.`);
+    if (c && c.rapidas.length) avisos.push(c.rapidas.length === 1 ? `Posible cruce de una carretera rápida${c.rapidas[0].nombre ? ' (' + c.rapidas[0].nombre + ')' : ''}.` : `Posibles cruces de carreteras rápidas: ${c.rapidas.length}.`);
+    if (c && c.agua.length) avisos.push(`${c.agua.length === 1 ? 'Un posible cruce' : c.agua.length + ' posibles cruces'} de riera sin puente. No cruces si baja agua con fuerza.`);
     if (ruta.metros.trafico > 0) avisos.push(`Hay ${dist(ruta.metros.trafico)} por carretera con posible tráfico.`);
     if (baja > 0) avisos.push(`Hay ${dist(baja)} de confianza baja. Míralos en la foto aérea antes de salir.`);
     if (ruta.desmontar > 0) avisos.push(`Hay ${dist(ruta.desmontar)} donde toca bajarse de la bici.`);
+    if (l && l.tipo === 'madrugada') avisos.push(`Saldrías a oscuras: el sol sale a las ${hora(l.sale)}.`);
+    if (l && l.tipo === 'justo') avisos.push(`Vas justo de luz: llegarías hacia las ${hora(l.llegada)} y el sol se pone a las ${hora(l.pone)}.`);
+    if (z && z.some(x => x.q <= 100)) avisos.push(`Hay ${dist(z.filter(x => x.q <= 100).reduce((a, x) => a + x.metros, 0))} en zona inundable.`);
+    if (ruta.analizada && (!c || !z)) avisos.push('No he podido comprobar todos los cruces de agua y carreteras, o las zonas inundables.');
+    $('t-llegada').textContent = l ? `Llegarías hacia las ${hora(l.llegada)}, sin contar pausas.` : '';
     for (const p of puestos()) {
       const m = lejania(ruta, p.m.getLatLng()).metros;
       if (m > 100) avisos.push(`${nombreDe(p)[0].toUpperCase() + nombreDe(p).slice(1)} está a ${dist(m)} del camino más cercano por el que se puede pasar.`);
@@ -1551,8 +1847,8 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     let nota = '';
     if (!calculando) {
       if (fuera) nota = `Con ${Ruta.tiempoTexto(fuera.segundos - rapida.segundos)} más que la rápida, la carretera bajaría a ${dist(fuera.carretera)}. Sube el rodeo para verla.`;
-      else if (rutas.length === 1 && !faltan) nota = 'Las otras opciones salen casi iguales o no quitan carretera, así que solo enseño una.';
-      else if (rutas.length === 2 && !faltan) nota = 'Solo hay dos opciones que se diferencien de verdad.';
+      else if (rutas.length - !!lluvia === 1 && !faltan) nota = 'Las otras opciones salen casi iguales o no quitan carretera, así que solo enseño una.';
+      else if (rutas.length - !!lluvia === 2 && !faltan) nota = 'Solo hay dos opciones que se diferencien de verdad.';
     }
     $('nota-opciones').textContent = nota;
 
@@ -1564,6 +1860,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
       $('c-' + i).textContent = dist(m);
       $('b-' + i).style.flexGrow = m;
     });
+    pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
     listar('revisar-media', ruta, 1);
     $('sin-baja').hidden = baja > 0;
@@ -1576,7 +1873,148 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     }
   }
 
-  let otras = [];
+  let otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
+  const cacheTeselas = new Map();
+
+  function tesela(k) {
+    if (!cacheTeselas.has(k)) {
+      const [x, y] = k.split('/').map(Number);
+      const pr = fetch(`https://geoserveis.icgc.cat/servei/catalunya/mapa-base2/vt/${Riesgos.Z}/${k}.pbf`, { signal: AbortSignal.timeout(20000) })
+        .then(r => { if (r.status === 204) return []; if (!r.ok) throw new Error(r.status); return r.arrayBuffer().then(b => Riesgos.leerTesela(new Uint8Array(b), x, y, ['waterway', 'transportation'])); });
+      pr.catch(() => cacheTeselas.delete(k));
+      cacheTeselas.set(k, pr);
+    }
+    return cacheTeselas.get(k);
+  }
+
+  // Mira en el mapa del Ministerio qué parte de la ruta cae en zona inundable de cada periodo.
+  async function inundables(ruta) {
+    const lim = L.latLngBounds(ruta.coords).pad(0.03), [o, s, e, n] = [lim.getWest(), lim.getSouth(), lim.getEast(), lim.getNorth()];
+    const mx = (e - o) * 83000, my = (n - s) * 111200, esc = Math.min(1 / 5, 2000 / Math.max(mx, my));
+    const w = Math.max(64, Math.round(mx * esc)), h = Math.max(64, Math.round(my * esc));
+    const mascaras = await Promise.all([10, 100, 500].map(async q => {
+      const r = await fetch(`${MITECO}${q}/wms?service=WMS&version=1.1.1&request=GetMap&layers=Zi_laminas_q${q}&styles=&srs=EPSG:4326&bbox=${[o, s, e, n].map(v => v.toFixed(5))}&width=${w}&height=${h}&format=image/png&transparent=true`, { signal: AbortSignal.timeout(30000) });
+      if (!r.ok || !/image/.test(r.headers.get('content-type'))) throw new Error('inundables');
+      const im = await createImageBitmap(await r.blob()), c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d');
+      x.drawImage(im, 0, 0);
+      return { q, d: x.getImageData(0, 0, w, h).data };
+    }));
+    const nivel = p => {
+      const i = (Math.min(h - 1, Math.floor((n - p[0]) / (n - s) * h)) * w + Math.min(w - 1, Math.floor((p[1] - o) / (e - o) * w))) * 4 + 3;
+      const m = mascaras.find(k => k.d[i] > 0);
+      return m ? m.q : 0;
+    };
+    return Riesgos.zonas(ruta, nivel);
+  }
+
+  // Cada parte guarda si se pudo comprobar: un fallo nunca se enseña como "no hay".
+  function analizar(ruta) {
+    ruta.analisis ??= (async () => {
+      const [a, b] = await Promise.allSettled([Promise.all(Riesgos.teselas(ruta.coords).map(tesela)).then(x => Riesgos.cruces(ruta, x.flat())), inundables(ruta)]);
+      ruta.cruces = a.status === 'fulfilled' ? a.value : null;
+      ruta.zonas = b.status === 'fulfilled' ? b.value : null;
+      if (!ruta.cruces || !ruta.zonas) ruta.analisis = null; // se vuelve a intentar al escogerla de nuevo
+      ruta.analizada = true;
+    })();
+    return ruta.analisis;
+  }
+
+  async function buscarLluvia() {
+    const base = dibujada, mio = turno, m = modo;
+    if (!base || buscandoLluvia || calculando) return;
+    const sitios = puestos().map(p => p.m.getLatLng());
+    buscandoLluvia = true; textoLluvia = 'Buscando una ruta con menos agua… puede tardar un minuto.'; pintar();
+    // Primero, las rutas que ya tenemos: puede que alguna cruce menos agua.
+    await Promise.all([base, ...candidatas].map(analizar));
+    if (mio !== turno) return;
+    const util = r => r.cruces && !r.prohibida, menos = (a, b) => Riesgos.riesgo(b) < Riesgos.riesgo(a) - 0.01 ? b : a;
+    const pocaCarretera = r => r.carretera < base.carretera + 2000 && r.metros.trafico < base.metros.trafico + 1000;
+    let mejor = base.cruces ? candidatas.filter(r => util(r) && pocaCarretera(r)).reduce(menos, base) : base, ultima = base, evitar = [], fallo = !base.cruces;
+    for (let i = 0; i < 3 && !fallo && Riesgos.riesgo(mejor) && !(mejor !== base && !mejor.cruces.agua.length); i++) {
+      const nuevos = Riesgos.nogos(ultima, sitios.map(p => [p.lat, p.lng])).filter(x => !evitar.some(y => Riesgos.metros(x.p, y.p) < 15));
+      if (!nuevos.length) break;
+      evitar = evitar.concat(nuevos).slice(0, 90);
+      const res = await pedirRuta(sitios, m, base.nivel, control.signal, '&profile:lluvia=1&nogos=' + evitar.map(x => `${x.p[1].toFixed(5)},${x.p[0].toFixed(5)},${x.radio},${x.peso}`).join('%7C'));
+      if (mio !== turno) return;
+      if (!res.ruta) { fallo = true; break; }
+      ultima = res.ruta; ultima.nivel = base.nivel;
+      await analizar(ultima);
+      if (mio !== turno) return;
+      if (!ultima.cruces) { fallo = true; break; }
+      if (util(ultima) && pocaCarretera(ultima)) mejor = menos(mejor, ultima);
+    }
+    // Si no hay nada mejor sin añadir carretera, se ofrece lo que haya, diciendo cuánta tiene.
+    if (mejor === base && base.cruces) mejor = [...candidatas, ultima].filter(util).reduce(menos, base);
+    const masCarretera = pocaCarretera(mejor) ? '' : ` A cambio, tiene ${Ruta.distanciaTexto(mejor.carretera)} de carretera.`;
+    buscandoLluvia = false;
+    if (mejor !== base) {
+      const visible = Ruta.elegir(candidatas, rodeo(), modo).rutas.find(x => x.ruta === mejor), q = mejor.cruces.agua.length;
+      const cuantos = q ? q + (q === 1 ? ' posible cruce' : ' posibles cruces') + ' de riera' : 'sin cruces de riera conocidos';
+      if (visible) { elegida = visible.clase; textoLluvia = `La ruta "${NOMBRE[visible.clase]}" es la que menos agua cruza: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
+      else { lluvia = mejor; elegida = 'lluvia'; textoLluvia = `He encontrado una ruta con menos agua: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
+      encuadrar = true;
+    } else if (fallo) textoLluvia = 'No he podido completar la búsqueda. Vuelve a probar en un momento.';
+    else textoLluvia = Riesgos.riesgo(base) ? 'No he encontrado ninguna ruta con menos cruces de agua. Si ha llovido fuerte, mejor espera.' : 'Esta ruta no tiene cruces de riera sin puente ni zonas inundables conocidos.';
+    pintar();
+  }
+
+  const hora = d => d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+  function salidaElegida() { const d = new Date($('fecha').value + 'T' + ($('hora').value || '09:00')); return isNaN(d) ? null : d; }
+  function luz(ruta) {
+    const s = salidaElegida();
+    return s && Sol.aviso(s, ruta.segundos, ...ruta.coords[ruta.coords.length - 1]);
+  }
+
+  function descargar() {
+    const ruta = dibujada;
+    if (!ruta) return;
+    const marcas = puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
+    if (ruta.cruces) {
+      for (const x of ruta.cruces.agua) marcas.push({ p: x.p, nombre: 'Posible cruce de agua' + (x.nombre ? ': ' + x.nombre : '') });
+      for (const x of ruta.cruces.rapidas) marcas.push({ p: x.p, nombre: 'Posible cruce de carretera rápida' + (x.nombre ? ': ' + x.nombre : '') });
+    }
+    const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
+    const titulo = (a && b ? `${a} - ${b}` : 'Mapa de camins') + (modo === 'bici' ? ' en bici' : ' a pie');
+    const url = URL.createObjectURL(new Blob([Ruta.gpx(ruta, titulo, marcas)], { type: 'application/gpx+xml' }));
+    const e = Object.assign(document.createElement('a'), { href: url, download: titulo.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx' });
+    document.body.append(e); e.click(); e.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  const sitioEn = x => ({ inicio: x.km, metros: 0, puntos: [x.p, x.p] });
+  function filaLista(titulo, detalle, zona, v) {
+    const b = Object.assign(document.createElement('button'), { type: 'button' });
+    b.append(Object.assign(document.createElement('strong'), { textContent: titulo }), Object.assign(document.createElement('small'), { textContent: detalle }));
+    b.addEventListener('click', () => irA(zona, v));
+    const li = document.createElement('li');
+    li.append(b);
+    return li;
+  }
+  function irA(zona, v) {
+    foco = zona; vista = v;
+    ponerFoto(true); ponerVista();
+    mapa.fitBounds(L.latLngBounds(zona.puntos), { maxZoom: 18, padding: [50, 50] });
+  }
+  const enKm = m => 'Km ' + (m / 1000).toFixed(1).replace('.', ',');
+
+  function pintarAgua(ruta) {
+    const c = ruta.cruces, z = ruta.zonas, listo = ruta.analizada, espera = 'Comprobando…', mal = 'No se ha podido comprobar ahora. No des por hecho que no hay.';
+    const nada = 'No consta ninguno en los mapas. Puede haber alguno sin dibujar.';
+    $('t-agua').textContent = !listo ? espera : !c ? mal : c.agua.length ? '' : nada;
+    $('l-agua').replaceChildren(...(c ? c.agua : []).map(x => filaLista(`${enKm(x.km)} · ${x.nombre || 'Riera sin nombre'}`,
+      x.vado ? (x.vado === 'stepping_stones' ? 'Se cruza por piedras.' : 'Vado: se cruza por el agua.') : 'Posible cruce sin puente en el mapa.', sitioEn(x), 'agua')));
+    $('d-bajo').hidden = !(c && c.bajo.length);
+    if (c) $('l-bajo').replaceChildren(...c.bajo.map(x => filaLista(`${enKm(x.km)} · ${x.nombre || 'Riera sin nombre'}`, 'Pasa por debajo, por un puente o un tubo.', sitioEn(x), 'agua')));
+    $('t-zonas').textContent = !listo ? espera : !z ? mal : z.length ? '' : nada.replace('ninguno', 'ninguna').replace('alguno', 'alguna');
+    $('l-zonas').replaceChildren(...(z || []).map(x => filaLista(`${enKm(x.inicio)} · ${Ruta.distanciaTexto(x.metros)}`,
+      { 10: 'Se inunda con frecuencia (de media, cada 10 años).', 100: 'Se inunda alguna vez (de media, cada 100 años).', 500: 'Se inunda rara vez (de media, cada 500 años).' }[x.q], x, 'agua')));
+    $('t-rapidas').textContent = !listo ? espera : !c ? mal : c.rapidas.length ? '' : 'No consta ninguno en el mapa.';
+    $('l-rapidas').replaceChildren(...(c ? c.rapidas : []).map(x => filaLista(`${enKm(x.km)} · ${x.nombre || 'Carretera'}`, 'Posible cruce a nivel. Míralo en la foto.', sitioEn(x), 'carretera')));
+    $('lluvia').disabled = buscandoLluvia || calculando;
+    $('t-lluvia').textContent = textoLluvia;
+  }
+
   function lejania(ruta, p) {
     let mejor = { metros: Infinity };
     for (const c of ruta.coords) { const m = Ruta.metrosEntre([p.lat, p.lng], c); if (m < mejor.metros) mejor = { metros: m, c }; }
@@ -1594,9 +2032,13 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     if (!foto) L.polyline(ruta.coords, { color: '#fff', weight: 10, opacity: 0.9, interactive: false }).addTo(capa);
     const lineas = vista === 'confianza'
       ? ruta.partes.map(p => ({ puntos: p.puntos, color: CONFIANZA[p.nivel].color, dash: p.nivel === 0 ? '7 6' : null, peso: 5 }))
+      : vista === 'agua' ? [{ puntos: ruta.coords, color: '#4d5762', peso: 5 }, ...(ruta.zonas || []).map(x => ({ puntos: x.puntos, color: x.q === 10 ? '#005f9e' : '#0a9bd8', peso: 8 }))]
       : ruta.tramos.map(t => ({ puntos: t.puntos, color: COLOR[t.tipo], peso: t.tipo === 'trafico' ? 7 : 5 }));
     for (const l of lineas)
       L.polyline(l.puntos, { color: l.color, weight: foto ? 3 : l.peso, dashArray: l.dash, lineCap: l.dash ? 'butt' : 'round', interactive: false }).addTo(capa);
+    const marca = (x, color) => L.circleMarker(x.p, { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, interactive: false }).addTo(capa);
+    if (ruta.cruces && vista === 'agua') ruta.cruces.agua.forEach(x => marca(x, '#005f9e'));
+    if (ruta.cruces && vista === 'carretera') ruta.cruces.rapidas.forEach(x => marca(x, '#b3001b'));
     if (foco) {
       for (const c of [foco.puntos[0], foco.puntos[foco.puntos.length - 1]])
         L.circleMarker(c, { radius: 9, color: '#111', weight: 2, fillColor: '#ffe14d', fillOpacity: 1, interactive: false }).addTo(capa);
@@ -1623,10 +2065,7 @@ if (typeof module !== 'undefined') module.exports = Ruta;
       b.append(Object.assign(document.createElement('strong'), { textContent: `Km ${(g.inicio / 1000).toFixed(1).replace('.', ',')} · ${g.metros < 10 ? 'menos de 10 m' : Ruta.distanciaTexto(g.metros)}` }),
         Object.assign(document.createElement('small'), { textContent: g.motivos.slice(0, 2).join('. ') + '.' }));
       b.addEventListener('click', () => {
-        foco = g; vista = 'confianza';
-        ponerFoto(true); ponerVista();
-        mapa.fitBounds(L.latLngBounds(g.puntos), { maxZoom: 18, padding: [50, 50] });
-        $('mapa').scrollIntoView({ block: 'nearest' });
+        irA(g, 'confianza');
       });
       const li = document.createElement('li');
       li.append(b);
@@ -1635,10 +2074,11 @@ if (typeof module !== 'undefined') module.exports = Ruta;
   }
 
   function ponerVista() {
-    for (const v of ['carretera', 'confianza']) {
+    for (const v of ['carretera', 'confianza', 'agua']) {
       $('vista-' + v).setAttribute('aria-pressed', String(v === vista));
       $('panel-' + v).hidden = v !== vista;
     }
+    if (vista === 'agua') capaAgua.addTo(mapa); else capaAgua.remove();
     dibujar();
   }
   function ponerFoto(si) {
@@ -1718,13 +2158,18 @@ if (typeof module !== 'undefined') module.exports = Ruta;
     poner('B', q.lat, q.lng, puntos[0].texto);
   });
   $('foto').addEventListener('click', () => ponerFoto(!foto));
-  for (const v of ['carretera', 'confianza']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
+  for (const v of ['carretera', 'confianza', 'agua']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
     for (const p of puntos) if (p.m) p.m.remove();
     puntos = [{ id: 'A' }, { id: 'B' }];
     pedir();
     activar('A');
   });
+  $('lluvia').addEventListener('click', buscarLluvia);
+  $('gpx').addEventListener('click', descargar);
+  const manana = new Date(Date.now() + 86400000);
+  $('fecha').value = [manana.getFullYear(), manana.getMonth() + 1, manana.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  for (const id of ['fecha', 'hora']) $(id).addEventListener('input', () => { if (candidatas.length) pintar(); });
   textoRodeo();
   activar('A');
   subirPerfil(modo).catch(() => {});

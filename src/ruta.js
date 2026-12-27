@@ -107,6 +107,8 @@ const Ruta = (() => {
     return { nivel, motivo };
   }
 
+  const vado = t => /^(yes|stepping_stones)$/.test(t.ford || '') && t.ford;
+
   // Cada fila de "messages" describe el tramo que TERMINA en su coordenada.
   function interpretar(geojson, modo = 'pie') {
     const f = geojson.features[0];
@@ -121,7 +123,7 @@ const Ruta = (() => {
     const tramos = [];
     const metros = { camino: 0, calle: 0, tranquila: 0, trafico: 0 };
     let desde = 0, cortado = false, desmontar = 0, km = 0;
-    const partes = [], metrosConf = [0, 0, 0];
+    const trechos = [], partes = [], metrosConf = [0, 0, 0];
     filas.forEach((fila, n) => {
       const via = etiquetas(fila[cVia]), nodo = etiquetas(fila[cNodo]);
       const meta = (+fila[cLat]) + ',' + (+fila[cLon]);
@@ -138,6 +140,11 @@ const Ruta = (() => {
       if (ultimo && ultimo.tipo === tp) ultimo.puntos.push(...puntos.slice(1));
       else tramos.push({ tipo: tp, puntos });
       // Una puerta solo afecta al último trocito, no a todo el tramo que llega hasta ella.
+      trechos.push({
+        puntos: puntos.slice(), inicio: km, metros: +fila[cDist], tipo: tp, via: via.highway || '',
+        salva: (!!via.bridge && via.bridge !== 'no') || (!!via.tunnel && via.tunnel !== 'no'),
+        vado: vado(via) || '', vadoFin: vado(nodo) || ''
+      });
       const total = +fila[cDist], sinPuerta = confianza(via, {}, modo), conPuerta = confianza(via, nodo, modo);
       const cola = conPuerta.motivo !== sinPuerta.motivo && puntos.length > 2 ? Math.min(total, metrosEntre(...puntos.slice(-2))) : 0;
       const trozos = cola ? [[sinPuerta, puntos.slice(0, -1), total - cola], [conPuerta, puntos.slice(-2), cola]] : [[conPuerta, puntos, total]];
@@ -154,7 +161,8 @@ const Ruta = (() => {
     });
 
     return {
-      coords, tramos, metros, partes, confianza: metrosConf, prohibida: cortado, desmontar,
+      alturas: f.geometry.coordinates.map(c => c[2]),
+      coords, tramos, metros, trechos, partes, confianza: metrosConf, prohibida: cortado, desmontar,
       distancia: +p['track-length'],
       subida: +p['filtered ascend'],
       segundos: +p['total-time'],
@@ -250,6 +258,18 @@ const Ruta = (() => {
     return Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
   }
 
+  // marcas: [{ p: [lat, lon], nombre }]
+  function gpx(ruta, titulo, marcas = []) {
+    const x = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
+    const pt = (tag, p, dentro) => `<${tag} lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${dentro}</${tag}>`;
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Mapa de camins" xmlns="http://www.topografix.com/GPX/1/1">\n'
+      + `<metadata><name>${x(titulo)}</name><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>\n`
+      + marcas.map(m => pt('wpt', m.p, `<name>${x(m.nombre)}</name>`)).join('\n')
+      + `\n<trk><name>${x(titulo)}</name><trkseg>\n`
+      + ruta.coords.map((p, i) => pt('trkpt', p, ruta.alturas[i] == null ? '' : `<ele>${ruta.alturas[i]}</ele>`)).join('\n')
+      + '\n</trkseg></trk></gpx>\n';
+  }
+
   function explicarError(texto) {
     const t = (texto || '').toLowerCase();
     if (/position not mapped/.test(t))
@@ -263,6 +283,6 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, explicarError };
+  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;

@@ -6,6 +6,9 @@
 # Cuanto evita la carretera: 0 = rapida, 3 = casi sin carretera. La app lo cambia en cada calculo.
 assign nivel = 2 # %nivel% | Evitar carretera | number
 
+# 1 = ha llovido: los vados salen muy caros.
+assign lluvia = 0 # %lluvia% | Ha llovido | number
+
 assign validForBikes 1
 assign turnInstructionMode 0
 assign downhillcost 0
@@ -57,7 +60,7 @@ assign rutabici
   or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes or route_bicycle_lcn=yes
   or route_bicycle_mtb=yes or route_mtb_=yes or route_mtb_lcn=yes or route_mtb_mtb=yes or route_mtb_ncn=yes route_mtb_rcn=yes
 
-assign info or informal= or tracktype= or smoothness= or ford= or motorroad= or estimated_traffic_class= surface=
+assign info or bridge= or tunnel= or informal= or tracktype= or smoothness= or ford= or motorroad= or estimated_traffic_class= surface=
 
 # Cuanto frena el firme.
 assign firme
@@ -87,6 +90,7 @@ assign costfactor
   else if toohard then 10000
   else if wrongway then 10000
   else if motorroad=yes then 10000
+  else if ( and equal lluvia 1 ford=yes|stepping_stones ) then 60
   else if bicycle=dismount then 5
   else if highway=path then ( if doubtful then cdudoso else firme )
   else if highway=footway|pedestrian|bridleway then ( if bikeok then 1.2 else 10000 )
@@ -108,4 +112,7 @@ assign nodedenied
 
 assign info or barrier= ford=
 
-assign initialcost if nodedenied then 1000000 else 0
+assign initialcost
+  if nodedenied then 1000000
+  else if ( and equal lluvia 1 ford=yes|stepping_stones ) then 6000
+  else 0

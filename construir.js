@@ -4,7 +4,7 @@ const leer = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const seguro = s => s.replace(/<\/script/gi, '<\\/script').replace(/\/\/# sourceMappingURL=.*/g, '');
 const piezas = {
   LEAFLET_CSS: leer('vendor/leaflet.css').replace(/url\(images\/[^)]*\)/g, 'none'), ESTILO: leer('src/estilo.css'),
-  PERFIL_PIE: leer('src/pie.brf'), PERFIL_BICI: leer('src/bici.brf'), LEAFLET_JS: seguro(leer('vendor/leaflet.js')), RUTA: seguro(leer('src/ruta.js')), APP: seguro(leer('src/app.js'))
+  PERFIL_PIE: leer('src/pie.brf'), PERFIL_BICI: leer('src/bici.brf'), LEAFLET_JS: seguro(leer('vendor/leaflet.js')), RUTA: seguro(leer('src/ruta.js')), RIESGOS: seguro(leer('src/riesgos.js')), SOL: seguro(leer('src/sol.js')), APP: seguro(leer('src/app.js'))
 };
 const html = leer('src/index.html').replace(/\/\*([A-Z_]+)\*\//g, (t, n) => piezas[n] ?? t);
 fs.writeFileSync(path.join(__dirname, 'index.html'), html);

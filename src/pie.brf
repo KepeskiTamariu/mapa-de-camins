@@ -6,6 +6,9 @@
 # Cuanto evita la carretera: 0 = rapida, 3 = casi sin carretera. La app lo cambia en cada calculo.
 assign nivel = 2 # %nivel% | Evitar carretera | number
 
+# 1 = ha llovido: los vados salen muy caros.
+assign lluvia = 0 # %lluvia% | Ha llovido | number
+
 assign validForFoot 1
 assign turnInstructionMode 0
 assign downhillcost 0
@@ -37,7 +40,7 @@ assign doubtful
   else and surface= and sac_scale= trail_visibility=
 
 # Solo para que BRouter devuelva estos datos junto a la ruta.
-assign info or informal= or tracktype= or smoothness= or ford= or motorroad= estimated_traffic_class=
+assign info or bridge= or tunnel= or informal= or tracktype= or smoothness= or ford= or motorroad= estimated_traffic_class=
 
 # Pista sin ningun dato de estado ni senalizacion.
 assign sindatos
@@ -62,6 +65,7 @@ assign costfactor
   if denied then 10000
   else if toohard then 10000
   else if motorroad=yes then 10000
+  else if ( and equal lluvia 1 ford=yes|stepping_stones ) then 60
   else if highway=path then ( if doubtful then cdudoso else 1.0 )
   else if highway=footway|pedestrian|bridleway|steps then 1.05
   else if highway=track then ( if tracktype=grade5 then 1.25 else if sindatos then 1.3 else 1.0 )
@@ -81,4 +85,7 @@ assign nodedenied
 
 assign info or barrier= ford=
 
-assign initialcost if nodedenied then 1000000 else 0
+assign initialcost
+  if nodedenied then 1000000
+  else if ( and equal lluvia 1 ford=yes|stepping_stones ) then 6000
+  else 0

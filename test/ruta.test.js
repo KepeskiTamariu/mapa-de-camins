@@ -79,3 +79,35 @@ test('una puerta solo rebaja el final del tramo', () => {
   assert.deepEqual(r.partes.map(p => p.nivel), [2, 1]);
   assert.ok(r.confianza[1] < 100);
 });
+
+const Riesgos = require('../src/riesgos.js'), Sol = require('../src/sol.js');
+const conRio = (via, brunnel) => Riesgos.cruces(Ruta.interpretar(geo([['2003000', '42000000', '250', via, '']])),
+  [{ capa: 'waterway', p: { class: 'stream', name: 'Riera X', brunnel }, puntos: [[41.999, 2.0015], [42.001, 2.0015]] }]);
+test('cruces de riera: sin puente, con puente y canalizada', () => {
+  assert.equal(conRio('highway=track').agua[0].nombre, 'Riera X');
+  assert.equal(conRio('highway=track bridge=yes').agua.length, 0);
+  assert.deepEqual([conRio('highway=track', 'tunnel').agua.length, conRio('highway=track', 'tunnel').bajo.length], [0, 1]);
+});
+test('los vados cuentan aunque la riera no esté en el mapa', () => {
+  assert.equal(Riesgos.cruces(Ruta.interpretar(geo([['2003000', '42000000', '250', 'highway=track', 'ford=yes']])), []).agua[0].vado, 'yes');
+});
+test('zonas inundables: suma los metros y salta los puentes', () => {
+  const r = v => Ruta.interpretar(geo([['2003000', '42000000', '250', v, '']]));
+  assert.ok(Math.abs(Riesgos.zonas(r('highway=track'), p => p[1] > 2.0015 ? 10 : 0)[0].metros - 124) < 12);
+  assert.equal(Riesgos.zonas(r('highway=track bridge=yes'), () => 10).length, 0);
+});
+test('horas de sol y aviso de noche en Vic', () => {
+  const s = Sol.horas(new Date('2026-12-28T09:00:00+01:00'), 41.93, 2.25), utc = d => d.getUTCHours() * 60 + d.getUTCMinutes();
+  assert.ok(Math.abs(utc(s.pone) - (16 * 60 + 25)) < 6, s.pone.toISOString());
+  assert.ok(Math.abs(utc(s.sale) - (7 * 60 + 15)) < 6, s.sale.toISOString());
+  const a = (h, seg) => Sol.aviso(new Date(`2026-12-28T${h}:00+01:00`), seg, 41.93, 2.25).tipo;
+  assert.deepEqual([a('09:00', 3600), a('15:00', 4 * 3600), a('15:00', 2 * 3600), a('05:00', 3600)], ['bien', 'noche', 'justo', 'madrugada']);
+});
+test('GPX con marcas y sin caracteres rotos', () => {
+  const x = Ruta.gpx(Ruta.interpretar(geo([['2003000', '42000000', '250', 'highway=track', '']])), 'A & B', [{ p: [42, 2], nombre: 'Riera <X>' }]);
+  assert.match(x, /A &amp; B/); assert.match(x, /Riera &lt;X&gt;/); assert.equal(x.match(/<trkpt/g).length, 4);
+});
+test('cada trecho conserva solo sus puntos', () => {
+  const r = Ruta.interpretar(geo([['2001000', '42000000', '80', 'highway=track', ''], ['2002000', '42000000', '80', 'highway=path', ''], ['2003000', '42000000', '90', 'highway=track', '']]));
+  assert.deepEqual(r.trechos.map(t => t.puntos.length), [2, 2, 2]);
+});

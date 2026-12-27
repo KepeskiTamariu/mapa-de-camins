@@ -2,7 +2,7 @@
   const BROUTER = 'https://brouter.de/brouter';
   const PERFIL = { pie: document.getElementById('perfil-pie').textContent, bici: document.getElementById('perfil-bici').textContent };
   const NIVELES = [0, 3, 2, 1]; // 0 = rápida, 3 = casi sin carretera
-  const NOMBRE = { rapida: 'Rápida', equilibrada: 'Equilibrada', sin: 'Casi sin carretera' };
+  const NOMBRE = { rapida: 'Rápida', equilibrada: 'Equilibrada', sin: 'Casi sin carretera', lluvia: 'Tras la lluvia' };
   const CATALUNYA = L.latLngBounds([40.45, 0.10], [42.95, 3.45]);
   const COLOR = { camino: '#1b5fc4', calle: '#5d6673', tranquila: '#ff6a55', trafico: '#b3001b' };
   const $ = id => document.getElementById(id);
@@ -15,6 +15,7 @@
     maxZoom: 19, attribution: (capaIcgc === 'orto' ? 'Foto' : 'Mapa') + ' © <a href="https://www.icgc.cat">ICGC</a> (CC BY) · Caminos © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rutas: BRouter'
   }).on('tileerror', () => { $('aviso-mapa').hidden = false; }).on('tileload', () => { $('aviso-mapa').hidden = true; });
   const capaMapa = fondo('topografic').addTo(mapa), capaFoto = fondo('orto');
+  const capaAgua = L.tileLayer.wms('https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q100/wms', { layers: 'Zi_laminas_q100', format: 'image/png', transparent: true, opacity: 0.55, zIndex: 5, attribution: 'Zonas inundables © MITECO (CC BY)' });
 
   const CONFIANZA = [{ nombre: 'baja', color: '#7a1fa2' }, { nombre: 'media', color: '#d07a00' }, { nombre: 'alta', color: '#14804a' }];
   const MAX_PARADAS = 8;
@@ -134,7 +135,7 @@
     clearTimeout(espera);
     turno++;
     if (control) control.abort();
-    candidatas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
+    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
     limpiarRuta();
     if (!completos()) {
       subirPerfil(modo).catch(() => {});
@@ -162,14 +163,14 @@
   }
 
   // Devuelve { ruta } o { fallo }. BRouter rechaza a veces una petición y la acepta poco después.
-  async function pedirRuta(sitios, m, nivel, signal) {
+  async function pedirRuta(sitios, m, nivel, signal, extra = '') {
     let fallo;
     for (let intento = 0; intento < 3; intento++) {
       if (intento) await dormir(3000 * intento);
       if (signal.aborted) return {};
       try {
         await subirPerfil(m);
-        const r = await fetch(`${BROUTER}?lonlats=${sitios.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join('|')}&profile=${idPerfil[m]}&alternativeidx=0&format=geojson&profile:nivel=${nivel}`,
+        const r = await fetch(`${BROUTER}?lonlats=${sitios.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join('|')}&profile=${idPerfil[m]}&alternativeidx=0&format=geojson&profile:nivel=${nivel}${extra}`,
           { signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]) });
         const texto = await r.text();
         let datos = null;
@@ -199,7 +200,7 @@
     for (const nivel of NIVELES) {
       const res = await pedirRuta(sitios, m, nivel, signal);
       if (mio !== turno) return;
-      if (res.ruta) candidatas.push(res.ruta);
+      if (res.ruta) { res.ruta.nivel = nivel; candidatas.push(res.ruta); }
       else {
         fallo = res.fallo;
         faltan = true;
@@ -224,6 +225,7 @@
     const sel = Ruta.elegir(candidatas, rodeo(), modo);
     if (!sel) return estado('Las rutas encontradas pasan por algún tramo privado o prohibido, así que no las enseño. Prueba a mover un punto.', true);
     const { rutas, fuera, rapida } = sel;
+    if (lluvia) rutas.push({ clase: 'lluvia', ruta: lluvia });
     const actual = rutas.find(x => x.clase === elegida) || rutas[rutas.length - 1];
     const ruta = actual.ruta;
     estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
@@ -232,13 +234,24 @@
     if (ruta !== dibujada) { foco = null; mapa.closePopup(); }
     dibujada = ruta;
     otras = rutas.filter(x => x !== actual);
+    // Con el cálculo en marcha solo se comprueba lo que se está mirando al acabar, para no pedir de más.
+    if (!calculando && !ruta.analizada) analizar(ruta).then(() => { if (dibujada === ruta) pintar(); });
     dibujar();
 
     const dist = Ruta.distanciaTexto, avisos = [];
     const [baja, media, alta] = ruta.confianza;
+    const l = luz(ruta), c = ruta.cruces, z = ruta.zonas;
+    if (l && l.tipo === 'noche') avisos.push(`Posible llegada de noche: hacia las ${hora(l.llegada)}, y el sol se pone a las ${hora(l.pone)}. Irías a oscuras unos ${dist(ruta.distancia * l.parte)}.`);
+    if (c && c.rapidas.length) avisos.push(c.rapidas.length === 1 ? `Posible cruce de una carretera rápida${c.rapidas[0].nombre ? ' (' + c.rapidas[0].nombre + ')' : ''}.` : `Posibles cruces de carreteras rápidas: ${c.rapidas.length}.`);
+    if (c && c.agua.length) avisos.push(`${c.agua.length === 1 ? 'Un posible cruce' : c.agua.length + ' posibles cruces'} de riera sin puente. No cruces si baja agua con fuerza.`);
     if (ruta.metros.trafico > 0) avisos.push(`Hay ${dist(ruta.metros.trafico)} por carretera con posible tráfico.`);
     if (baja > 0) avisos.push(`Hay ${dist(baja)} de confianza baja. Míralos en la foto aérea antes de salir.`);
     if (ruta.desmontar > 0) avisos.push(`Hay ${dist(ruta.desmontar)} donde toca bajarse de la bici.`);
+    if (l && l.tipo === 'madrugada') avisos.push(`Saldrías a oscuras: el sol sale a las ${hora(l.sale)}.`);
+    if (l && l.tipo === 'justo') avisos.push(`Vas justo de luz: llegarías hacia las ${hora(l.llegada)} y el sol se pone a las ${hora(l.pone)}.`);
+    if (z && z.some(x => x.q <= 100)) avisos.push(`Hay ${dist(z.filter(x => x.q <= 100).reduce((a, x) => a + x.metros, 0))} en zona inundable.`);
+    if (ruta.analizada && (!c || !z)) avisos.push('No he podido comprobar todos los cruces de agua y carreteras, o las zonas inundables.');
+    $('t-llegada').textContent = l ? `Llegarías hacia las ${hora(l.llegada)}, sin contar pausas.` : '';
     for (const p of puestos()) {
       const m = lejania(ruta, p.m.getLatLng()).metros;
       if (m > 100) avisos.push(`${nombreDe(p)[0].toUpperCase() + nombreDe(p).slice(1)} está a ${dist(m)} del camino más cercano por el que se puede pasar.`);
@@ -264,8 +277,8 @@
     let nota = '';
     if (!calculando) {
       if (fuera) nota = `Con ${Ruta.tiempoTexto(fuera.segundos - rapida.segundos)} más que la rápida, la carretera bajaría a ${dist(fuera.carretera)}. Sube el rodeo para verla.`;
-      else if (rutas.length === 1 && !faltan) nota = 'Las otras opciones salen casi iguales o no quitan carretera, así que solo enseño una.';
-      else if (rutas.length === 2 && !faltan) nota = 'Solo hay dos opciones que se diferencien de verdad.';
+      else if (rutas.length - !!lluvia === 1 && !faltan) nota = 'Las otras opciones salen casi iguales o no quitan carretera, así que solo enseño una.';
+      else if (rutas.length - !!lluvia === 2 && !faltan) nota = 'Solo hay dos opciones que se diferencien de verdad.';
     }
     $('nota-opciones').textContent = nota;
 
@@ -277,6 +290,7 @@
       $('c-' + i).textContent = dist(m);
       $('b-' + i).style.flexGrow = m;
     });
+    pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
     listar('revisar-media', ruta, 1);
     $('sin-baja').hidden = baja > 0;
@@ -289,7 +303,148 @@
     }
   }
 
-  let otras = [];
+  let otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
+  const cacheTeselas = new Map();
+
+  function tesela(k) {
+    if (!cacheTeselas.has(k)) {
+      const [x, y] = k.split('/').map(Number);
+      const pr = fetch(`https://geoserveis.icgc.cat/servei/catalunya/mapa-base2/vt/${Riesgos.Z}/${k}.pbf`, { signal: AbortSignal.timeout(20000) })
+        .then(r => { if (r.status === 204) return []; if (!r.ok) throw new Error(r.status); return r.arrayBuffer().then(b => Riesgos.leerTesela(new Uint8Array(b), x, y, ['waterway', 'transportation'])); });
+      pr.catch(() => cacheTeselas.delete(k));
+      cacheTeselas.set(k, pr);
+    }
+    return cacheTeselas.get(k);
+  }
+
+  // Mira en el mapa del Ministerio qué parte de la ruta cae en zona inundable de cada periodo.
+  async function inundables(ruta) {
+    const lim = L.latLngBounds(ruta.coords).pad(0.03), [o, s, e, n] = [lim.getWest(), lim.getSouth(), lim.getEast(), lim.getNorth()];
+    const mx = (e - o) * 83000, my = (n - s) * 111200, esc = Math.min(1 / 5, 2000 / Math.max(mx, my));
+    const w = Math.max(64, Math.round(mx * esc)), h = Math.max(64, Math.round(my * esc));
+    const mascaras = await Promise.all([10, 100, 500].map(async q => {
+      const r = await fetch(`${MITECO}${q}/wms?service=WMS&version=1.1.1&request=GetMap&layers=Zi_laminas_q${q}&styles=&srs=EPSG:4326&bbox=${[o, s, e, n].map(v => v.toFixed(5))}&width=${w}&height=${h}&format=image/png&transparent=true`, { signal: AbortSignal.timeout(30000) });
+      if (!r.ok || !/image/.test(r.headers.get('content-type'))) throw new Error('inundables');
+      const im = await createImageBitmap(await r.blob()), c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d');
+      x.drawImage(im, 0, 0);
+      return { q, d: x.getImageData(0, 0, w, h).data };
+    }));
+    const nivel = p => {
+      const i = (Math.min(h - 1, Math.floor((n - p[0]) / (n - s) * h)) * w + Math.min(w - 1, Math.floor((p[1] - o) / (e - o) * w))) * 4 + 3;
+      const m = mascaras.find(k => k.d[i] > 0);
+      return m ? m.q : 0;
+    };
+    return Riesgos.zonas(ruta, nivel);
+  }
+
+  // Cada parte guarda si se pudo comprobar: un fallo nunca se enseña como "no hay".
+  function analizar(ruta) {
+    ruta.analisis ??= (async () => {
+      const [a, b] = await Promise.allSettled([Promise.all(Riesgos.teselas(ruta.coords).map(tesela)).then(x => Riesgos.cruces(ruta, x.flat())), inundables(ruta)]);
+      ruta.cruces = a.status === 'fulfilled' ? a.value : null;
+      ruta.zonas = b.status === 'fulfilled' ? b.value : null;
+      if (!ruta.cruces || !ruta.zonas) ruta.analisis = null; // se vuelve a intentar al escogerla de nuevo
+      ruta.analizada = true;
+    })();
+    return ruta.analisis;
+  }
+
+  async function buscarLluvia() {
+    const base = dibujada, mio = turno, m = modo;
+    if (!base || buscandoLluvia || calculando) return;
+    const sitios = puestos().map(p => p.m.getLatLng());
+    buscandoLluvia = true; textoLluvia = 'Buscando una ruta con menos agua… puede tardar un minuto.'; pintar();
+    // Primero, las rutas que ya tenemos: puede que alguna cruce menos agua.
+    await Promise.all([base, ...candidatas].map(analizar));
+    if (mio !== turno) return;
+    const util = r => r.cruces && !r.prohibida, menos = (a, b) => Riesgos.riesgo(b) < Riesgos.riesgo(a) - 0.01 ? b : a;
+    const pocaCarretera = r => r.carretera < base.carretera + 2000 && r.metros.trafico < base.metros.trafico + 1000;
+    let mejor = base.cruces ? candidatas.filter(r => util(r) && pocaCarretera(r)).reduce(menos, base) : base, ultima = base, evitar = [], fallo = !base.cruces;
+    for (let i = 0; i < 3 && !fallo && Riesgos.riesgo(mejor) && !(mejor !== base && !mejor.cruces.agua.length); i++) {
+      const nuevos = Riesgos.nogos(ultima, sitios.map(p => [p.lat, p.lng])).filter(x => !evitar.some(y => Riesgos.metros(x.p, y.p) < 15));
+      if (!nuevos.length) break;
+      evitar = evitar.concat(nuevos).slice(0, 90);
+      const res = await pedirRuta(sitios, m, base.nivel, control.signal, '&profile:lluvia=1&nogos=' + evitar.map(x => `${x.p[1].toFixed(5)},${x.p[0].toFixed(5)},${x.radio},${x.peso}`).join('%7C'));
+      if (mio !== turno) return;
+      if (!res.ruta) { fallo = true; break; }
+      ultima = res.ruta; ultima.nivel = base.nivel;
+      await analizar(ultima);
+      if (mio !== turno) return;
+      if (!ultima.cruces) { fallo = true; break; }
+      if (util(ultima) && pocaCarretera(ultima)) mejor = menos(mejor, ultima);
+    }
+    // Si no hay nada mejor sin añadir carretera, se ofrece lo que haya, diciendo cuánta tiene.
+    if (mejor === base && base.cruces) mejor = [...candidatas, ultima].filter(util).reduce(menos, base);
+    const masCarretera = pocaCarretera(mejor) ? '' : ` A cambio, tiene ${Ruta.distanciaTexto(mejor.carretera)} de carretera.`;
+    buscandoLluvia = false;
+    if (mejor !== base) {
+      const visible = Ruta.elegir(candidatas, rodeo(), modo).rutas.find(x => x.ruta === mejor), q = mejor.cruces.agua.length;
+      const cuantos = q ? q + (q === 1 ? ' posible cruce' : ' posibles cruces') + ' de riera' : 'sin cruces de riera conocidos';
+      if (visible) { elegida = visible.clase; textoLluvia = `La ruta "${NOMBRE[visible.clase]}" es la que menos agua cruza: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
+      else { lluvia = mejor; elegida = 'lluvia'; textoLluvia = `He encontrado una ruta con menos agua: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
+      encuadrar = true;
+    } else if (fallo) textoLluvia = 'No he podido completar la búsqueda. Vuelve a probar en un momento.';
+    else textoLluvia = Riesgos.riesgo(base) ? 'No he encontrado ninguna ruta con menos cruces de agua. Si ha llovido fuerte, mejor espera.' : 'Esta ruta no tiene cruces de riera sin puente ni zonas inundables conocidos.';
+    pintar();
+  }
+
+  const hora = d => d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+  function salidaElegida() { const d = new Date($('fecha').value + 'T' + ($('hora').value || '09:00')); return isNaN(d) ? null : d; }
+  function luz(ruta) {
+    const s = salidaElegida();
+    return s && Sol.aviso(s, ruta.segundos, ...ruta.coords[ruta.coords.length - 1]);
+  }
+
+  function descargar() {
+    const ruta = dibujada;
+    if (!ruta) return;
+    const marcas = puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
+    if (ruta.cruces) {
+      for (const x of ruta.cruces.agua) marcas.push({ p: x.p, nombre: 'Posible cruce de agua' + (x.nombre ? ': ' + x.nombre : '') });
+      for (const x of ruta.cruces.rapidas) marcas.push({ p: x.p, nombre: 'Posible cruce de carretera rápida' + (x.nombre ? ': ' + x.nombre : '') });
+    }
+    const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
+    const titulo = (a && b ? `${a} - ${b}` : 'Mapa de camins') + (modo === 'bici' ? ' en bici' : ' a pie');
+    const url = URL.createObjectURL(new Blob([Ruta.gpx(ruta, titulo, marcas)], { type: 'application/gpx+xml' }));
+    const e = Object.assign(document.createElement('a'), { href: url, download: titulo.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx' });
+    document.body.append(e); e.click(); e.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  const sitioEn = x => ({ inicio: x.km, metros: 0, puntos: [x.p, x.p] });
+  function filaLista(titulo, detalle, zona, v) {
+    const b = Object.assign(document.createElement('button'), { type: 'button' });
+    b.append(Object.assign(document.createElement('strong'), { textContent: titulo }), Object.assign(document.createElement('small'), { textContent: detalle }));
+    b.addEventListener('click', () => irA(zona, v));
+    const li = document.createElement('li');
+    li.append(b);
+    return li;
+  }
+  function irA(zona, v) {
+    foco = zona; vista = v;
+    ponerFoto(true); ponerVista();
+    mapa.fitBounds(L.latLngBounds(zona.puntos), { maxZoom: 18, padding: [50, 50] });
+  }
+  const enKm = m => 'Km ' + (m / 1000).toFixed(1).replace('.', ',');
+
+  function pintarAgua(ruta) {
+    const c = ruta.cruces, z = ruta.zonas, listo = ruta.analizada, espera = 'Comprobando…', mal = 'No se ha podido comprobar ahora. No des por hecho que no hay.';
+    const nada = 'No consta ninguno en los mapas. Puede haber alguno sin dibujar.';
+    $('t-agua').textContent = !listo ? espera : !c ? mal : c.agua.length ? '' : nada;
+    $('l-agua').replaceChildren(...(c ? c.agua : []).map(x => filaLista(`${enKm(x.km)} · ${x.nombre || 'Riera sin nombre'}`,
+      x.vado ? (x.vado === 'stepping_stones' ? 'Se cruza por piedras.' : 'Vado: se cruza por el agua.') : 'Posible cruce sin puente en el mapa.', sitioEn(x), 'agua')));
+    $('d-bajo').hidden = !(c && c.bajo.length);
+    if (c) $('l-bajo').replaceChildren(...c.bajo.map(x => filaLista(`${enKm(x.km)} · ${x.nombre || 'Riera sin nombre'}`, 'Pasa por debajo, por un puente o un tubo.', sitioEn(x), 'agua')));
+    $('t-zonas').textContent = !listo ? espera : !z ? mal : z.length ? '' : nada.replace('ninguno', 'ninguna').replace('alguno', 'alguna');
+    $('l-zonas').replaceChildren(...(z || []).map(x => filaLista(`${enKm(x.inicio)} · ${Ruta.distanciaTexto(x.metros)}`,
+      { 10: 'Se inunda con frecuencia (de media, cada 10 años).', 100: 'Se inunda alguna vez (de media, cada 100 años).', 500: 'Se inunda rara vez (de media, cada 500 años).' }[x.q], x, 'agua')));
+    $('t-rapidas').textContent = !listo ? espera : !c ? mal : c.rapidas.length ? '' : 'No consta ninguno en el mapa.';
+    $('l-rapidas').replaceChildren(...(c ? c.rapidas : []).map(x => filaLista(`${enKm(x.km)} · ${x.nombre || 'Carretera'}`, 'Posible cruce a nivel. Míralo en la foto.', sitioEn(x), 'carretera')));
+    $('lluvia').disabled = buscandoLluvia || calculando;
+    $('t-lluvia').textContent = textoLluvia;
+  }
+
   function lejania(ruta, p) {
     let mejor = { metros: Infinity };
     for (const c of ruta.coords) { const m = Ruta.metrosEntre([p.lat, p.lng], c); if (m < mejor.metros) mejor = { metros: m, c }; }
@@ -307,9 +462,13 @@
     if (!foto) L.polyline(ruta.coords, { color: '#fff', weight: 10, opacity: 0.9, interactive: false }).addTo(capa);
     const lineas = vista === 'confianza'
       ? ruta.partes.map(p => ({ puntos: p.puntos, color: CONFIANZA[p.nivel].color, dash: p.nivel === 0 ? '7 6' : null, peso: 5 }))
+      : vista === 'agua' ? [{ puntos: ruta.coords, color: '#4d5762', peso: 5 }, ...(ruta.zonas || []).map(x => ({ puntos: x.puntos, color: x.q === 10 ? '#005f9e' : '#0a9bd8', peso: 8 }))]
       : ruta.tramos.map(t => ({ puntos: t.puntos, color: COLOR[t.tipo], peso: t.tipo === 'trafico' ? 7 : 5 }));
     for (const l of lineas)
       L.polyline(l.puntos, { color: l.color, weight: foto ? 3 : l.peso, dashArray: l.dash, lineCap: l.dash ? 'butt' : 'round', interactive: false }).addTo(capa);
+    const marca = (x, color) => L.circleMarker(x.p, { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, interactive: false }).addTo(capa);
+    if (ruta.cruces && vista === 'agua') ruta.cruces.agua.forEach(x => marca(x, '#005f9e'));
+    if (ruta.cruces && vista === 'carretera') ruta.cruces.rapidas.forEach(x => marca(x, '#b3001b'));
     if (foco) {
       for (const c of [foco.puntos[0], foco.puntos[foco.puntos.length - 1]])
         L.circleMarker(c, { radius: 9, color: '#111', weight: 2, fillColor: '#ffe14d', fillOpacity: 1, interactive: false }).addTo(capa);
@@ -336,10 +495,7 @@
       b.append(Object.assign(document.createElement('strong'), { textContent: `Km ${(g.inicio / 1000).toFixed(1).replace('.', ',')} · ${g.metros < 10 ? 'menos de 10 m' : Ruta.distanciaTexto(g.metros)}` }),
         Object.assign(document.createElement('small'), { textContent: g.motivos.slice(0, 2).join('. ') + '.' }));
       b.addEventListener('click', () => {
-        foco = g; vista = 'confianza';
-        ponerFoto(true); ponerVista();
-        mapa.fitBounds(L.latLngBounds(g.puntos), { maxZoom: 18, padding: [50, 50] });
-        $('mapa').scrollIntoView({ block: 'nearest' });
+        irA(g, 'confianza');
       });
       const li = document.createElement('li');
       li.append(b);
@@ -348,10 +504,11 @@
   }
 
   function ponerVista() {
-    for (const v of ['carretera', 'confianza']) {
+    for (const v of ['carretera', 'confianza', 'agua']) {
       $('vista-' + v).setAttribute('aria-pressed', String(v === vista));
       $('panel-' + v).hidden = v !== vista;
     }
+    if (vista === 'agua') capaAgua.addTo(mapa); else capaAgua.remove();
     dibujar();
   }
   function ponerFoto(si) {
@@ -431,13 +588,18 @@
     poner('B', q.lat, q.lng, puntos[0].texto);
   });
   $('foto').addEventListener('click', () => ponerFoto(!foto));
-  for (const v of ['carretera', 'confianza']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
+  for (const v of ['carretera', 'confianza', 'agua']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
     for (const p of puntos) if (p.m) p.m.remove();
     puntos = [{ id: 'A' }, { id: 'B' }];
     pedir();
     activar('A');
   });
+  $('lluvia').addEventListener('click', buscarLluvia);
+  $('gpx').addEventListener('click', descargar);
+  const manana = new Date(Date.now() + 86400000);
+  $('fecha').value = [manana.getFullYear(), manana.getMonth() + 1, manana.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  for (const id of ['fecha', 'hora']) $(id).addEventListener('input', () => { if (candidatas.length) pintar(); });
   textoRodeo();
   activar('A');
   subirPerfil(modo).catch(() => {});

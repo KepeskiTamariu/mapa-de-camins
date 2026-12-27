@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://geoserveis.icgc.cat; connect-src https://brouter.de https://nominatim.openstreetmap.org">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://geoserveis.icgc.cat https://gis.miteco.gob.es; connect-src https://geoserveis.icgc.cat https://gis.miteco.gob.es https://brouter.de https://nominatim.openstreetmap.org">
 <title>Mapa de camins</title>
 <style>/*LEAFLET_CSS*/</style>
 <style>/*ESTILO*/</style>
@@ -26,6 +26,12 @@
     <input id="rodeo" type="range" min="0" max="100" step="10" value="30">
     <output id="t-rodeo" for="rodeo"></output>
   </div>
+  <div class="salida">
+    <span>Salgo el</span>
+    <input id="fecha" type="date" aria-label="Día de salida">
+    <span>a las</span>
+    <input id="hora" type="time" value="09:00" aria-label="Hora de salida">
+  </div>
   <p id="ayuda" class="ayuda"></p>
   <p id="estado" class="estado" role="status"></p>
   <button id="reintentar" type="button" hidden>Volver a probar</button>
@@ -33,9 +39,12 @@
     <ul id="avisos" class="avisos"></ul>
     <div id="opciones" class="opciones"></div>
     <p id="nota-opciones" class="nota"></p>
+    <p id="t-llegada" class="nota"></p>
+    <button id="gpx" class="principal" type="button">Descargar GPX para OsmAnd</button>
     <div class="modos vistas" role="group" aria-label="Qué colores ver en el mapa">
       <button id="vista-carretera" type="button" aria-pressed="true">Carretera</button>
       <button id="vista-confianza" type="button" aria-pressed="false">Confianza</button>
+      <button id="vista-agua" type="button" aria-pressed="false">Agua</button>
     </div>
     <div id="panel-carretera">
     <table class="leyenda"><tbody>
@@ -44,6 +53,21 @@
       <tr><td><span class="raya" style="background:#5d6673"></span>Calle o acceso</td><td id="d-calle"></td></tr>
       <tr><td><span class="raya" style="background:#1b5fc4"></span>Camino, pista o sendero</td><td id="d-camino"></td></tr>
     </tbody></table>
+      <h2>Cruces de carreteras rápidas</h2>
+      <p id="t-rapidas" class="nota"></p>
+      <ul id="l-rapidas" class="revisar"></ul>
+    </div>
+    <div id="panel-agua" hidden>
+      <button id="lluvia" class="principal" type="button">Ha llovido: buscar alternativa</button>
+      <p id="t-lluvia" class="nota" role="status"></p>
+      <h2>Posibles cruces de riera</h2>
+      <p id="t-agua" class="nota"></p>
+      <ul id="l-agua" class="revisar"></ul>
+      <details id="d-bajo" hidden><summary>Rieras que pasan por debajo</summary><p class="nota">Con una crecida, el agua puede saltar por encima.</p><ul id="l-bajo" class="revisar"></ul></details>
+      <h2>Zonas inundables</h2>
+      <p id="t-zonas" class="nota"></p>
+      <ul id="l-zonas" class="revisar"></ul>
+      <p class="nota">En morado, en el mapa, las zonas que se inundan de media cada 100 años o menos. Los mapas no incluyen todas las rieras pequeñas. No cruces nunca si baja agua con fuerza.</p>
     </div>
     <div id="panel-confianza" hidden>
       <div class="barra" aria-hidden="true"><i id="b-2" style="background:#14804a"></i><i id="b-1" style="background:#d07a00"></i><i id="b-0" style="background:#7a1fa2"></i></div>
@@ -60,8 +84,8 @@
     </div>
   </section>
   <div class="pie">
-    <p>Versión de prueba. Los tiempos son aproximados y sin paradas. Todavía no avisa de rieras, cruces de carreteras rápidas ni de la noche.</p>
-    <p>No guarda tus ubicaciones. Para calcular la ruta envía los puntos a BRouter, y lo que buscas a OpenStreetMap.</p>
+    <p>Versión de prueba. Los tiempos son aproximados y sin pausas. Los avisos dependen de lo que hay en los mapas: puede faltar alguno.</p>
+    <p>No guarda tus ubicaciones. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
   </div>
 </main>
 <div class="zona-mapa"><div id="mapa"></div><button id="foto" class="foto" type="button">Ver foto aérea</button><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
@@ -69,6 +93,8 @@
 <script id="perfil-bici" type="text/plain">/*PERFIL_BICI*/</script>
 <script>/*LEAFLET_JS*/</script>
 <script>/*RUTA*/</script>
+<script>/*RIESGOS*/</script>
+<script>/*SOL*/</script>
 <script>/*APP*/</script>
 </body>
 </html>
