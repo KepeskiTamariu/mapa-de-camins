@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://geoserveis.icgc.cat; connect-src https://brouter.de https://nominatim.openstreetmap.org">
+<title>Mapa de camins</title>
+<style>/*LEAFLET_CSS*/</style>
+<style>/*ESTILO*/</style>
+</head>
+<body>
+<main class="panel">
+  <div class="cabeza"><h1>Mapa de camins</h1><button id="borrar" class="texto" type="button">Borrar</button></div>
+  <form id="form-A" class="fila" role="search">
+    <span class="letra">A</span>
+    <input id="texto-A" type="text" aria-label="Salida" placeholder="Salida" autocomplete="off" enterkeyhint="search">
+    <button class="icono" type="submit" aria-label="Buscar la salida" title="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+    <button id="tocar-A" class="icono" type="button" aria-pressed="false" aria-label="Elegir la salida en el mapa" title="Elegir en el mapa"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+  </form>
+  <ul id="lista-A" class="lista" aria-live="polite"></ul>
+  <form id="form-B" class="fila" role="search">
+    <span class="letra b">B</span>
+    <input id="texto-B" type="text" aria-label="Llegada" placeholder="Llegada" autocomplete="off" enterkeyhint="search">
+    <button class="icono" type="submit" aria-label="Buscar la llegada" title="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+    <button id="tocar-B" class="icono" type="button" aria-pressed="false" aria-label="Elegir la llegada en el mapa" title="Elegir en el mapa"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+  </form>
+  <ul id="lista-B" class="lista" aria-live="polite"></ul>
+  <p id="ayuda" class="ayuda"></p>
+  <p id="estado" class="estado" role="status"></p>
+  <button id="reintentar" type="button" hidden>Volver a probar</button>
+  <section id="resultado" aria-label="Ruta a pie" hidden>
+    <p class="principal"><span id="d-carretera"></span><small>de carretera, a pie</small></p>
+    <dl class="cifras">
+      <div><dt>Distancia</dt><dd id="d-distancia"></dd></div>
+      <div><dt>Tiempo sin paradas</dt><dd id="d-tiempo"></dd></div>
+      <div><dt>Subida</dt><dd id="d-subida"></dd></div>
+    </dl>
+    <ul id="avisos" class="avisos"></ul>
+    <table class="leyenda"><tbody>
+      <tr><td><span class="raya" style="background:#b3001b"></span>Carretera con posible tráfico</td><td id="d-trafico"></td></tr>
+      <tr><td><span class="raya" style="background:#ff6a55"></span>Carretera posiblemente tranquila</td><td id="d-tranquila"></td></tr>
+      <tr><td><span class="raya" style="background:#5d6673"></span>Calle o acceso</td><td id="d-calle"></td></tr>
+      <tr><td><span class="raya" style="background:#1b5fc4"></span>Camino, pista o sendero</td><td id="d-camino"></td></tr>
+    </tbody></table>
+    <button id="intercambiar" type="button" style="margin-top:12px">Cambiar A por B</button>
+  </section>
+  <div class="pie">
+    <p>Versión de prueba. Todavía no avisa de caminos dudosos, rieras, cruces de carreteras rápidas ni de la noche.</p>
+    <p>No guarda tus ubicaciones. Para calcular la ruta envía A y B a BRouter, y lo que buscas a OpenStreetMap.</p>
+  </div>
+</main>
+<div class="zona-mapa"><div id="mapa"></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
+<script id="perfil-pie" type="text/plain">/*PERFIL*/</script>
+<script>/*LEAFLET_JS*/</script>
+<script>/*RUTA*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
