@@ -1,7 +1,7 @@
 // Fuentes y refugios: se ven en el mapa y, con una ruta hecha, dice cuáles quedan en el camino.
 function Fuentes({ mapa, actual, usos, alCargar }) {
   const $ = id => document.getElementById(id), S = Servicios, dist = Ruta.distanciaTexto;
-  const MAXIMO = 250; // puntos a la vez en el mapa
+  const maximo = () => mapa.getSize().x < 600 ? 90 : 250; // puntos a la vez en el mapa
   const GOTA = '<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3Z"/>', CASA = '<path d="M3 12 12 4l9 8M6 10v10h12V10"/>', TECHO = '<path d="M3 11 12 5l9 6M6 10v10M18 10v10"/>';
   const DIBUJO = [GOTA, GOTA, GOTA + '<path d="M4 4l16 16"/>', CASA + '<path d="M10 20v-6h4v6"/>', CASA, TECHO];
   const nuevo = (tag, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tag), props); e.append(...hijos); return e; };
@@ -20,7 +20,7 @@ function Fuentes({ mapa, actual, usos, alCargar }) {
     const ver = new Set(ruta && ruta.servicios ? [...ruta.servicios.agua, ...ruta.servicios.refugios].map(x => x.punto) : []);
     if (visibles && datos) {
       const lim = mapa.getBounds().pad(0.05), dentro = datos.puntos.filter(p => lim.contains([p[1], p[2]])), refugios = dentro.filter(p => p[0] === 3 || p[0] === 4);
-      const caben = dentro.length <= MAXIMO, algunos = refugios.length && refugios.length <= MAXIMO;
+      const caben = dentro.length <= maximo(), algunos = refugios.length && refugios.length <= maximo();
       for (const p of caben ? dentro : algunos ? refugios : []) ver.add(p);
       aviso(!dentro.length ? 'No constan fuentes ni refugios en esta zona.' : caben ? '' : algunos ? 'Acerca el mapa para ver también las fuentes y los cobijos.' : 'Acerca el mapa para ver las fuentes y los refugios.');
     }
@@ -31,7 +31,6 @@ function Fuentes({ mapa, actual, usos, alCargar }) {
   async function mostrar(si) {
     visibles = si;
     $('fuentes').setAttribute('aria-pressed', String(si));
-    $('fuentes').textContent = si ? 'Ocultar fuentes y refugios' : 'Ver fuentes y refugios';
     aviso(si && !datos ? 'Cargando las fuentes…' : '');
     if (!si) return pintarMapa();
     try { await cargar(); pintarMapa(); }
@@ -63,7 +62,7 @@ function Fuentes({ mapa, actual, usos, alCargar }) {
     const donde = q.metros < 30 ? 'Al lado de la ruta' : `A ${dist(q.metros)} de la ruta`;
     return nuevo('li', {}, nuevo('button', { type: 'button', onclick: () => { mapa.setView([x.punto[1], x.punto[2]], 16, { animate: false }); abrir(x.punto); } },
       nuevo('strong', { textContent: `${enKm(q.km)} · ${S.nombre(x.punto)}` }),
-      nuevo('small', { textContent: `${S.notas(x.punto).join('. ')}. ${donde}${otra.length ? ', y otra vez en el ' + otra.join(' y el ') : ''}.${x.mas ? ` Hay ${x.mas} más cerca.` : ''}` })));
+      nuevo('small', { textContent: `${S.notas(x.punto).join('. ')}. ${donde}${otra.length ? ', y otra vez en el ' + otra.join(' y el ') : ''}.${x.mas ? ` Hay ${x.mas === 1 ? 'otra' : 'otras ' + x.mas} al lado.` : ''}` })));
   }));
   const cuantos = (n, uno, varios) => n ? n + ' ' + (n === 1 ? uno : varios) : '';
   function pintar() {
