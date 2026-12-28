@@ -74,6 +74,21 @@ button:disabled { opacity: .5; cursor: wait; }
 .vistas button:nth-child(2), .vistas button:nth-child(3) { border-radius: 0; }
 .vistas { margin: 14px 0 4px; }
 .foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
+.zona-mapa #paradas { left: 160px; }
+.guiando #paradas { display: none; }
+.aviso-paradas { position: absolute; z-index: 900; left: 12px; bottom: 82px; margin: 0; padding: 6px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; font-size: 14px; }
+.pt { display: grid; place-items: center; }
+.pt span { width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid #fff; border-radius: 6px; background: #00705c; box-shadow: 0 1px 3px #0007; }
+.pt-tren span { width: 26px; height: 26px; border-radius: 50%; background: #a3006d; }
+.pt svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pt-ficha ul { list-style: none; margin: 0; padding: 0; }
+.pt-ficha li { padding: 5px 0; border-top: 1px solid var(--linea); }
+.pt-usar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.pt-usar button { flex: 1 1 auto; background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 650; }
+.pt-titulo { font-weight: 650; }
+#transporte { margin-top: 10px; }
+#transporte h3 { margin: 12px 0 2px; font-size: 15px; }
+#transporte .revisar button { background: none; }
 .perfil p { margin: 4px 0; }
 .p-grafico { margin: 6px 0 2px; border-radius: 6px; }
 .p-grafico svg { display: block; font: 12px system-ui, sans-serif; fill: var(--suave); }
@@ -131,6 +146,8 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
 @media (max-width: 759px) {
   .guia { flex: 0 0 auto; max-height: 48dvh; padding: 10px 14px; border: 0; border-top: 1px solid var(--linea); }
   .foto { bottom: 42px; }
+  .aviso-paradas { bottom: 94px; }
+  .con-ficha .foto { display: none; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   .zona-mapa { order: -1; flex: 1 1 50%; }
   .panel { flex: 0 1 auto; max-height: 52dvh; border: 0; border-top: 1px solid var(--linea); padding: 10px 14px; }

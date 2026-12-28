@@ -747,6 +747,21 @@ button:disabled { opacity: .5; cursor: wait; }
 .vistas button:nth-child(2), .vistas button:nth-child(3) { border-radius: 0; }
 .vistas { margin: 14px 0 4px; }
 .foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
+.zona-mapa #paradas { left: 160px; }
+.guiando #paradas { display: none; }
+.aviso-paradas { position: absolute; z-index: 900; left: 12px; bottom: 82px; margin: 0; padding: 6px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; font-size: 14px; }
+.pt { display: grid; place-items: center; }
+.pt span { width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid #fff; border-radius: 6px; background: #00705c; box-shadow: 0 1px 3px #0007; }
+.pt-tren span { width: 26px; height: 26px; border-radius: 50%; background: #a3006d; }
+.pt svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pt-ficha ul { list-style: none; margin: 0; padding: 0; }
+.pt-ficha li { padding: 5px 0; border-top: 1px solid var(--linea); }
+.pt-usar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.pt-usar button { flex: 1 1 auto; background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 650; }
+.pt-titulo { font-weight: 650; }
+#transporte { margin-top: 10px; }
+#transporte h3 { margin: 12px 0 2px; font-size: 15px; }
+#transporte .revisar button { background: none; }
 .perfil p { margin: 4px 0; }
 .p-grafico { margin: 6px 0 2px; border-radius: 6px; }
 .p-grafico svg { display: block; font: 12px system-ui, sans-serif; fill: var(--suave); }
@@ -804,6 +819,8 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
 @media (max-width: 759px) {
   .guia { flex: 0 0 auto; max-height: 48dvh; padding: 10px 14px; border: 0; border-top: 1px solid var(--linea); }
   .foto { bottom: 42px; }
+  .aviso-paradas { bottom: 94px; }
+  .con-ficha .foto { display: none; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   .zona-mapa { order: -1; flex: 1 1 50%; }
   .panel { flex: 0 1 auto; max-height: 52dvh; border: 0; border-top: 1px solid var(--linea); padding: 10px 14px; }
@@ -867,6 +884,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
     <p id="nota-opciones" class="nota"></p>
     <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
+    <details id="transporte" class="caja"><summary>Llegar y volver en transporte público</summary><div id="pt-lista"></div></details>
     <section id="perfil" class="perfil" aria-labelledby="p-titulo">
       <h2 id="p-titulo">Subidas y bajadas</h2>
       <p id="p-resumen"></p>
@@ -949,7 +967,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   <div id="g-grafico" class="p-grafico" aria-hidden="true"></div>
   <p class="nota">Deja la web abierta y la pantalla encendida: apagada, no recibe tu posición. Gasta batería.</p>
 </section>
-<div class="zona-mapa"><div id="mapa"></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
+<div class="zona-mapa"><div id="mapa"></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="paradas" class="foto" type="button" aria-pressed="false">Ver paradas</button><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
 <script id="perfil-pie" type="text/plain"># Perfil a pie de Mapa de camins para BRouter.
 # Orden de preferencia: camino fiable > camino rural > carretera tranquila > sendero dudoso > carretera con trafico.
 # 10000 = prohibido.
@@ -2229,6 +2247,294 @@ const Seguir = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = Seguir;
 </script>
+<script>// Horarios de autobuses y trenes. Sin mapa ni red, para poder probarlo aparte. Los archivos los hace transporte/generar.py.
+const Transporte = (Ruta => {
+  const CELDA = 0.1, LIBRE = 3, SUBE = 1, BAJA = 2;
+  const CERCA = 1500; // metros en línea recta que se aceptan andar entre la parada y la ruta
+  const celdaDe = (lat, lon) => Math.floor(lat / CELDA + 1e-9) + '_' + Math.floor(lon / CELDA + 1e-9);
+  // En línea recta no se anda: se cuenta un tercio más de distancia, a 4,5 km/h.
+  const andando = metros => Math.ceil(metros * 1.33 / 75);
+
+  // Días desde el principio de los horarios. fecha: 'AAAA-MM-DD'.
+  const numeroDia = (datos, fecha) => Math.round((Date.parse(fecha) - Date.parse(datos.inicio)) / 86400000);
+  const circula = (datos, servicio, n) => n >= 0 && !!(parseInt(datos.servicios[servicio][n >> 2] || '0', 16) >> (n & 3) & 1);
+  // Las paradas dicen de qué fuente salen. Cada fuente tiene horarios de unos días: Rodalies, solo de unas semanas.
+  const cubre = (datos, fecha, fuente) => { const f = datos.fuentes[fuente]; return fecha >= f.desde && fecha <= f.hasta; };
+
+  // Pasos por una parada en un día, incluidos los de la víspera que pasan de medianoche. En orden de hora.
+  function pasos(datos, celda, i, n) {
+    const lista = (celda && celda.p[i]) || [], out = [];
+    for (let k = 0; k < lista.length; k += 3) {
+      const v = celda.v[lista[k + 1]], min = lista[k], puede = lista[k + 2] >> 4, cod = lista[k + 2] & 15;
+      for (const atras of [0, 1]) {
+        const m = min - atras * 1440;
+        if (m < 0 || m >= 1440 || !circula(datos, v[1], n - atras)) continue;
+        out.push({ min: m, parada: i, linea: v[0], destino: v[2], origen: v[3], notas: v[4], viaje: v[0] + ':' + v[5] + ':' + (n - atras), orden: min, sube: !!(puede & SUBE), baja: !!(puede & BAJA), cod });
+      }
+    }
+    return out.sort((a, b) => a.min - b.min);
+  }
+
+  // Paradas a menos de "radio" metros, de más cerca a más lejos: [{ i, metros }].
+  function cerca(datos, p, radio = CERCA) {
+    const alto = radio / 111000, ancho = alto / Math.cos(p[0] * Math.PI / 180), out = [];
+    datos.paradas.forEach((s, i) => {
+      if (Math.abs(s[2] - p[0]) > alto || Math.abs(s[3] - p[1]) > ancho) return;
+      const metros = Ruta.metrosEntre(p, [s[2], s[3]]);
+      if (metros <= radio) out.push({ i, metros });
+    });
+    return out.sort((a, b) => a.metros - b.metros);
+  }
+
+  // Un mismo viaje pasa por varias paradas cercanas: se queda con la que está más cerca.
+  function porViaje(lista) {
+    const m = new Map();
+    for (const x of lista) { const y = m.get(x.viaje); if (!y || x.metros < y.metros) m.set(x.viaje, x); }
+    const vistos = new Set();
+    return [...m.values()].sort((a, b) => a.min - b.min).filter(x => {
+      const k = [x.min, x.linea, x.destino, x.parada].join();
+      return !vistos.has(k) && vistos.add(k);
+    });
+  }
+  const todos = (datos, celdas, cercanas, n) => cercanas.flatMap(({ i, metros }) => {
+    const s = datos.paradas[i];
+    return pasos(datos, celdas[celdaDe(s[2], s[3])], i, n).map(x => ({ ...x, metros }));
+  });
+
+  // Para llegar: { antes, despues } de la hora de salida (minutos). "antes", empezando por el que llega más justo.
+  function llegadas(datos, celdas, cercanas, n, hora, margen = 180) {
+    const l = todos(datos, celdas, cercanas, n).filter(x => x.baja), listo = x => x.min + andando(x.metros);
+    return { antes: porViaje(l.filter(x => listo(x) <= hora && listo(x) >= hora - margen)).reverse(), despues: porViaje(l.filter(x => listo(x) > hora)) };
+  }
+  // Para volver: { despues, antes } de la hora a la que se acaba. "antes" sirve para decir cuál era el último.
+  function salidas(datos, celdas, cercanas, n, hora) {
+    const l = todos(datos, celdas, cercanas, n).filter(x => x.sube), da = x => x.min >= hora + andando(x.metros);
+    const despues = porViaje(l.filter(da)), van = new Set(despues.map(x => x.viaje));
+    return { despues, antes: porViaje(l.filter(x => !da(x) && !van.has(x.viaje))) };
+  }
+
+  // Viajes sin transbordo de unas paradas a otras: [{ sube, baja }], en orden de salida.
+  function directos(datos, celdas, desde, hasta, n, hora = 0) {
+    const bajan = new Map();
+    for (const y of todos(datos, celdas, hasta, n).concat(todos(datos, celdas, hasta, n + 1)))
+      if (y.baja) bajan.set(y.viaje, [...(bajan.get(y.viaje) || []), y]);
+    const mejor = new Map(), coste = x => x.sube.metros + x.baja.metros;
+    for (const x of todos(datos, celdas, desde, n)) {
+      if (!x.sube || x.min < hora + andando(x.metros)) continue;
+      for (const y of bajan.get(x.viaje) || []) {
+        // Con el mismo código (salvo el libre) no se puede subir en una y bajar en la otra.
+        if (y.orden <= x.orden || (x.cod === y.cod && x.cod !== LIBRE)) continue;
+        const z = { sube: x, baja: y }, previo = mejor.get(x.viaje);
+        if (!previo || coste(z) < coste(previo)) mejor.set(x.viaje, z);
+      }
+    }
+    return [...mejor.values()].sort((a, b) => a.sube.min - b.sube.min);
+  }
+
+  const hora = min => String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+  // Nombre de una parada; el municipio solo si no se repite. "extremo" puede ser un nombre suelto si queda fuera de Cataluña.
+  function nombre(datos, extremo) {
+    if (typeof extremo === 'string') return extremo;
+    const [n, muni] = datos.paradas[extremo], plano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return muni && !plano(n).includes(plano(muni)) ? `${n}, ${muni}` : n;
+  }
+  const linea = (datos, i) => {
+    const [num, largo, clase] = datos.lineas[i];
+    return clase === 2 ? largo : `${clase === 1 ? 'Tren' : 'Bus'} ${num || `(${largo})`}${clase === 3 ? ' (en lugar del tren)' : ''}`;
+  };
+  const reserva = (datos, x) => x.notas.some(k => /demanda|reserva/i.test(datos.notas[k]));
+
+  return { CERCA, celdaDe, andando, numeroDia, circula, cubre, pasos, cerca, llegadas, salidas, directos, hora, nombre, linea, reserva };
+})(typeof module !== 'undefined' ? require('./ruta.js') : Ruta);
+if (typeof module !== 'undefined') module.exports = Transporte;
+</script>
+<script>// Paradas de bus y tren: se ven en el mapa, sirven para empezar o acabar y dicen cómo llegar y volver ese día.
+function Paradas({ mapa, puntoDe, poner, salida, actual, alCargar }) {
+  const $ = id => document.getElementById(id), T = Transporte, dist = Ruta.distanciaTexto;
+  const MAXIMO = 250; // paradas a la vez en el mapa
+  const BUS = '<rect x="5" y="4" width="14" height="13" rx="2.5"/><path d="M5 11h14M8 17v2.5M16 17v2.5"/>', TREN = '<rect x="6" y="3" width="12" height="14" rx="4"/><path d="M6 10h12M9 17l-2.5 4M15 17l2.5 4"/>';
+  let datos = null, cargando = null, visibles = false, vez = 0;
+  const celdas = {}, pidiendo = {}, capa = L.layerGroup(), puestas = new Map();
+  const nuevo = (tag, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tag), props); e.append(...hijos); return e; };
+
+  const traer = async nombre => { const r = await fetch('transporte/' + nombre, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  const cargar = () => cargando ??= traer('paradas.json').then(d => { datos = d; alCargar(); }).catch(e => { cargando = null; throw e; });
+  // La versión en la dirección evita mezclar horarios nuevos con zonas viejas guardadas por el navegador.
+  const celda = k => pidiendo[k] ??= traer(`h/${k}.json?v=${datos.version}`).then(c => { celdas[k] = c; }).catch(e => { delete pidiendo[k]; throw e; });
+  const zonas = lista => Promise.all([...new Set(lista.map(({ i }) => T.celdaDe(datos.paradas[i][2], datos.paradas[i][3])))].map(celda));
+
+  const fechaDe = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+  const minDe = d => d.getHours() * 60 + d.getMinutes();
+  const FUENTE = { bus: 'autobuses interurbanos (Generalitat)', renfe: 'Rodalies y Regionales (Renfe)', fgc: 'FGC' };
+  const corta = f => f.split('-').reverse().map(Number).join('/');
+  const diaTexto = d => d.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  // ---------- En el mapa ----------
+  function pintarMapa() {
+    if (!visibles || !datos) return;
+    const lim = mapa.getBounds().pad(0.05), dentro = [];
+    datos.paradas.forEach((s, i) => { if (lim.contains([s[2], s[3]])) dentro.push(i); });
+    const trenes = dentro.filter(i => datos.paradas[i][4]), caben = dentro.length <= MAXIMO, ver = new Set(caben ? dentro : trenes.length <= MAXIMO ? trenes : []);
+    for (const [i, m] of puestas) if (!ver.has(i)) { m.remove(); puestas.delete(i); }
+    for (const i of ver) if (!puestas.has(i)) {
+      const s = datos.paradas[i], m = L.marker([s[2], s[3]], { title: T.nombre(datos, i), alt: (s[4] ? 'Estación ' : 'Parada ') + T.nombre(datos, i), zIndexOffset: -2000, icon: L.divIcon({ className: 'pt' + (s[4] ? ' pt-tren' : ''), html: `<span><svg viewBox="0 0 24 24" aria-hidden="true">${s[4] ? TREN : BUS}</svg></span>`, iconSize: [32, 32] }) });
+      m.on('click', () => abrir(i));
+      puestas.set(i, m.addTo(capa));
+    }
+    aviso(!dentro.length ? 'No constan paradas en esta zona.' : caben ? '' : trenes.length && trenes.length <= MAXIMO ? 'Acerca el mapa para ver también las paradas de bus.' : 'Acerca el mapa para ver las paradas.');
+  }
+  function aviso(t) { $('aviso-paradas').textContent = t; $('aviso-paradas').hidden = !t; }
+  async function mostrar(si) {
+    visibles = si;
+    $('paradas').setAttribute('aria-pressed', String(si));
+    $('paradas').textContent = si ? 'Ocultar paradas' : 'Ver paradas';
+    if (!si) { capa.remove(); return aviso(''); }
+    capa.addTo(mapa);
+    aviso(datos ? '' : 'Cargando las paradas…');
+    try { await cargar(); pintarMapa(); }
+    catch { if (visibles) { await mostrar(false); aviso('No he podido cargar las paradas. Vuelve a probar.'); setTimeout(() => { if (!visibles) aviso(''); }, 5000); } }
+  }
+  $('paradas').addEventListener('click', () => mostrar(!visibles));
+  mapa.on('moveend', pintarMapa);
+  // En el móvil la ficha necesita el sitio de los botones del mapa.
+  mapa.on('popupopen', () => document.body.classList.add('con-ficha')).on('popupclose', () => document.body.classList.remove('con-ficha'));
+
+  // ---------- Una parada ----------
+  const notasDe = lista => [...new Set(lista.flatMap(x => x.notas))].map(k => datos.notas[k]);
+  function abrir(i) {
+    const s = datos.paradas[i], d = salida() || new Date(), cuerpo = nuevo('div', { textContent: 'Cargando horarios…' }), usar = nuevo('div', { className: 'pt-usar' });
+    const boton = (texto, id) => usar.append(nuevo('button', { type: 'button', textContent: texto, onclick: () => { mapa.closePopup(); poner(id, s[2], s[3], s[0]); } }));
+    if (actual().circular) boton('Empezar y acabar aquí', 'A'); else { boton('Empezar aquí', 'A'); boton('Acabar aquí', 'B'); }
+    const caja = nuevo('div', { className: 'pt-ficha' }, nuevo('strong', { textContent: T.nombre(datos, i) }), usar, cuerpo);
+    const globo = L.popup({ maxWidth: 270, minWidth: 220, maxHeight: Math.max(170, Math.min(340, mapa.getSize().y - 110)), autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [60, 12] }).setLatLng([s[2], s[3]]).setContent(caja).openOn(mapa);
+    const k = T.celdaDe(s[2], s[3]);
+    celda(k).then(() => {
+      const f = fechaDe(d), seg = actual().segundos, fin = new Date(+d + (seg || 0) * 1000);
+      if (!T.cubre(datos, f, s[4])) return cuerpo.replaceChildren(nuevo('p', { textContent: `No tengo horarios del ${diaTexto(d)}.` }));
+      const p = T.pasos(datos, celdas[k], i, T.numeroDia(datos, f)), sube = p.filter(x => x.sube), baja = p.filter(x => x.baja);
+      const lista = (l, otro) => nuevo('ul', {}, ...l.map(x => nuevo('li', {}, nuevo('b', { textContent: T.hora(x.min) }), ` ${T.linea(datos, x.linea)} ${otro(x)}${T.reserva(datos, x) ? ' (con reserva)' : ''}`)));
+      // Si la parada está junto a la llegada importa la hora de acabar; si no, la de salir.
+      const b = puntoDe('B'), h = seg && b && Ruta.metrosEntre(b, [s[2], s[3]]) <= T.CERCA && fechaDe(fin) === f ? minDe(fin) : salida() ? minDe(d) : 0;
+      const antes = sube.filter(x => x.min < h), despues = sube.filter(x => x.min >= h);
+      const notas = notasDe(p);
+      cuerpo.replaceChildren(
+        nuevo('p', { textContent: `${diaTexto(d).replace(/^./, c => c.toUpperCase())}:` }),
+        ...(antes.length ? [nuevo('details', {}, nuevo('summary', { textContent: `Salen antes de las ${T.hora(h)}` }), lista(antes, x => 'a ' + T.nombre(datos, x.destino)))] : []),
+        nuevo('p', { textContent: antes.length ? (despues.length ? `Salen desde las ${T.hora(h)}` : `No consta ninguna salida después de las ${T.hora(h)}.`) : sube.length ? 'Salen de aquí' : 'No consta ninguna salida ese día.', className: 'pt-titulo' }), lista(despues, x => 'a ' + T.nombre(datos, x.destino)),
+        ...(baja.length ? [nuevo('details', {}, nuevo('summary', { textContent: 'Llegan aquí' }), lista(baja, x => 'desde ' + T.nombre(datos, x.origen)))] : []),
+        ...(notas.length ? [nuevo('details', {}, nuevo('summary', { textContent: 'Avisos de los horarios' }), nuevo('ul', {}, ...notas.map(t => nuevo('li', { textContent: t }))))] : []));
+    }).catch(() => { cuerpo.textContent = 'No he podido cargar los horarios. Cierra y vuelve a tocar la parada.'; }).finally(() => { if (globo.isOpen()) globo.update(); });
+  }
+
+  // ---------- Llegar y volver ----------
+  function ver(i) {
+    if (!visibles) mostrar(true);
+    mapa.setView([datos.paradas[i][2], datos.paradas[i][3]], 16, { animate: false });
+    abrir(i);
+  }
+  const fila = (titulo, detalle, i) => nuevo('li', {}, nuevo('button', { type: 'button', onclick: () => ver(i) }, nuevo('strong', { textContent: titulo }), nuevo('small', { textContent: detalle })));
+  const aPie = x => x.metros < 50 ? 'al lado' : 'a ' + dist(x.metros);
+  const extra = x => (datos.lineas[x.linea][2] === 3 ? ' Puede parar fuera de la estación: míralo en los carteles.' : '') + (T.reserva(datos, x) ? ' Hay que reservar o tiene alguna parada con reserva: mira el aviso de la parada.' : x.notas.length ? ' Tiene avisos: míralos en la parada.' : '');
+  const lugar = x => (datos.paradas[x.parada][4] ? 'Estación ' : 'Parada ') + datos.paradas[x.parada][0];
+  const sale = x => fila(`${T.hora(x.min)} · ${T.linea(datos, x.linea)} a ${T.nombre(datos, x.destino)}`, `${lugar(x)}, ${aPie(x)}.${extra(x)}`, x.parada);
+  const llega = x => fila(`${T.hora(x.min)} · ${T.linea(datos, x.linea)} desde ${T.nombre(datos, x.origen)}`, `${lugar(x)}, ${aPie(x)}.${extra(x)}`, x.parada);
+  const texto = t => nuevo('p', { className: 'nota', textContent: t });
+  const titulo = t => nuevo('h3', { textContent: t });
+  // Si hay trenes y autobuses, unos cuantos de cada: en una ciudad los autobuses taparían los trenes.
+  function mezcla(lista, cuantos) {
+    const tren = lista.filter(x => datos.paradas[x.parada][4]), bus = lista.filter(x => !datos.paradas[x.parada][4]);
+    if (!tren.length || !bus.length) return new Set(lista.slice(0, cuantos + 1));
+    return new Set([...tren.slice(0, cuantos), ...bus.slice(0, cuantos)]);
+  }
+  const algunos = (lista, cuantos) => { const m = mezcla(lista, cuantos); return lista.filter(x => m.has(x)); };
+  const ul = filas => nuevo('ul', { className: 'revisar' }, ...filas);
+
+  // Si no hay nada a mano, las tres paradas más cercanas con servicio ese día (hasta 10 km).
+  async function lejos(p, n, llegando) {
+    const out = [], zonasVistas = new Set();
+    for (const x of T.cerca(datos, p, 10000)) {
+      const s = datos.paradas[x.i], k = T.celdaDe(s[2], s[3]);
+      zonasVistas.add(k);
+      if (zonasVistas.size > 9) break;
+      await celda(k);
+      const util = T.pasos(datos, celdas[k], x.i, n).filter(y => llegando ? y.baja : y.sube);
+      if (util.length && !out.some(o => datos.paradas[o.i][0] === s[0])) out.push({ ...x, util });
+      if (out.length === 3) break;
+    }
+    if (!out.length) return [texto('Tampoco consta ninguna parada con servicio ese día a menos de 10 km.')];
+    return [texto('Las paradas más cercanas con servicio ese día, en línea recta:'), ul(out.map(o => fila(`${T.nombre(datos, o.i)} · a ${dist(o.metros)}`,
+      `${llegando ? 'Llegan' : 'Salen'} ${o.util.length} ese día; ${llegando ? 'la primera' : 'la última'}, a las ${T.hora(o.util[llegando ? 0 : o.util.length - 1].min)}.`, o.i)))];
+  }
+
+  // Devuelve { bloques, avisos } para la ruta que se está mirando.
+  async function calcular(r) {
+    await cargar();
+    const s = salida(), fin = new Date(+s + r.segundos * 1000), [fa, fb] = [fechaDe(s), fechaDe(fin)], [na, nb] = [fa, fb].map(f => T.numeroDia(datos, f));
+    const faltan = datos.fuentes.filter((_, k) => !T.cubre(datos, fa, k) || !T.cubre(datos, fb, k));
+    const sinDatos = faltan.map(f => texto(`No tengo los horarios de ${FUENTE[f.nombre]} de ese día: van del ${corta(f.desde)} al ${corta(f.hasta)}.`));
+    if (faltan.length === datos.fuentes.length) return { bloques: sinDatos, avisos: [] };
+    const A = T.cerca(datos, puntoDe('A')), B = r.circular ? A : T.cerca(datos, puntoDe('B'));
+    await zonas([...A, ...B]);
+    const ha = minDe(s), hb = minDe(fin), avisos = [], bloques = sinDatos;
+    const { antes, despues } = T.llegadas(datos, celdas, A, na, ha);
+    bloques.push(titulo(`Para llegar a la salida antes de las ${T.hora(ha)}`));
+    if (antes.length) bloques.push(ul(algunos(antes, 2).map(llega)));
+    else if (despues.length) bloques.push(texto('No consta ninguno en las tres horas anteriores. Los siguientes, por si puedes salir más tarde:'), ul(algunos(despues, 1).map(llega)));
+    else bloques.push(texto(`No consta ninguna llegada útil ese día a menos de ${dist(T.CERCA)} de la salida, en línea recta.`), ...await lejos(puntoDe('A'), na, true));
+
+    bloques.push(titulo(`Para volver ${r.circular ? 'al acabar' : 'desde la llegada'}, después de las ${T.hora(hb)}`));
+    const v = T.salidas(datos, celdas, B, nb, hb);
+    if (!r.circular && B.length && A.length && Ruta.metrosEntre(puntoDe('A'), puntoDe('B')) > 500) {
+      const d = T.directos(datos, celdas, B, A, nb, hb);
+      bloques.push(texto(d.length ? 'Sin transbordo hasta la salida:' : 'No consta ninguno sin transbordo hasta la salida a partir de esa hora.'));
+      if (d.length) bloques.push(ul(d.slice(0, 3).map(x => fila(`${T.hora(x.sube.min)} · ${T.linea(datos, x.sube.linea)}, llega a las ${T.hora(x.baja.min)}`,
+        `De ${datos.paradas[x.sube.parada][0]}, ${aPie(x.sube)}, a ${T.nombre(datos, x.baja.parada)}, ${aPie(x.baja)} de la salida.${extra(x.sube)}`, x.sube.parada))));
+      if (d.length && v.despues.length) bloques.push(texto('Otros que salen:'));
+    }
+    if (v.despues.length) {
+      bloques.push(ul(algunos(v.despues, 3).map(sale)));
+      const u = v.despues[v.despues.length - 1];
+      bloques.push(texto(v.despues.length === 1 ? 'Es el último del día: si lo pierdes, no consta otro.' : `El último del día sale a las ${T.hora(u.min)}: ${T.linea(datos, u.linea)} a ${T.nombre(datos, u.destino)}.`));
+    } else if (v.antes.length) {
+      const u = v.antes[v.antes.length - 1];
+      bloques.push(texto(`No consta ninguno después de esa hora. El último sale a las ${T.hora(u.min)}.`), ul([sale(u)]));
+      if (!faltan.length) avisos.push(`Llegarías tarde al último transporte: sale a las ${T.hora(u.min)} y acabarías hacia las ${T.hora(hb)}.`);
+    } else bloques.push(texto(`No consta ninguna salida ese día a menos de ${dist(T.CERCA)} de la llegada.`), ...await lejos(puntoDe(r.circular ? 'A' : 'B'), nb, false));
+    return { bloques, avisos };
+  }
+
+  // Se calcula al abrir el apartado, o siempre si las paradas ya están cargadas. "clave" evita repetirlo sin cambios.
+  let hecha = null, avisosHechos = [];
+  function pintar() {
+    const r = actual(), s = salida(), a = puntoDe('A'), b = puntoDe('B');
+    if (!r.segundos || !a || !(r.circular || b)) return;
+    const clave = s && [r.circular, +s, r.segundos, a, r.circular ? '' : b].join();
+    if (clave === hecha) return;
+    const caja = $('pt-lista');
+    if (!s) { hecha = clave; avisosHechos = []; return caja.replaceChildren(texto('Pon el día y la hora de salida.')); }
+    if (!datos && !$('transporte').open) return;
+    hecha = clave; avisosHechos = [];
+    const mia = ++vez;
+    caja.replaceChildren(texto('Mirando los horarios…'));
+    calcular(r).then(({ bloques, avisos }) => {
+      if (mia !== vez) return;
+      const f = datos.fuentes.map(x => `${FUENTE[x.nombre]}, publicados el ${corta(x.publicado)}`).join('; ');
+      const enlace = nuevo('a', { href: 'https://mou-te.gencat.cat', target: '_blank', rel: 'noopener', textContent: 'Mou-te' });
+      const pie = nuevo('p', { className: 'nota' }, `Horarios oficiales de ${f}. No recogen retrasos ni cortes de última hora y puede faltar alguna línea: confírmalos antes de salir en `, enlace, '. Las distancias son en línea recta.');
+      caja.replaceChildren(...bloques, pie);
+      avisosHechos = avisos;
+      if (avisos.length) alCargar();
+    }).catch(() => {
+      if (mia !== vez) return;
+      hecha = null;
+      caja.replaceChildren(texto('No he podido cargar los horarios.'), nuevo('button', { type: 'button', className: 'ancho', textContent: 'Volver a probar', onclick: pintar }));
+    });
+  }
+  $('transporte').addEventListener('toggle', () => { if ($('transporte').open) pintar(); });
+
+  return { pintar, avisos: () => avisosHechos, olvidar() { hecha = null; avisosHechos = []; vez++; }, ocultar(si) { if (visibles) { si ? capa.remove() : capa.addTo(mapa); if (si) aviso(''); else pintarMapa(); } } };
+}
+</script>
 <script>// Guardar rutas en el aparato y seguirlas sin cobertura. "app" trae lo que hace falta de la pantalla principal.
 const Guia = app => {
   const $ = id => document.getElementById(id), { mapa, colores } = app;
@@ -2679,7 +2985,7 @@ const Guia = app => {
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); dibujada = null; foco = null; $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; foco = null; $('resultado').hidden = true; }
 
   function pedir() {
     clearTimeout(espera);
@@ -2851,6 +3157,7 @@ const Guia = app => {
     if (baja > 0) avisos.push(`Hay ${dist(baja)} de confianza baja. Míralos en la foto aérea antes de salir.`);
     if (ruta.desmontar > 0) avisos.push(`Hay ${dist(ruta.desmontar)} donde toca bajarse de la bici.`);
     if (ruta.tunel >= 100) avisos.push(`Hay ${dist(ruta.tunel)} de túneles. Lleva luz: alguno puede estar a oscuras.`);
+    avisos.push(...paradas.avisos());
     if (l && l.tipo === 'madrugada') avisos.push(`Saldrías a oscuras: el sol sale a las ${hora(l.sale)}.`);
     if (l && l.tipo === 'justo') avisos.push(`Vas justo de luz: llegarías hacia las ${hora(l.llegada)} y el sol se pone a las ${hora(l.pone)}.`);
     if (z && z.some(x => x.q <= 100)) avisos.push(`Hay ${dist(z.filter(x => x.q <= 100).reduce((a, x) => a + x.metros, 0))} en zona inundable.`);
@@ -2909,6 +3216,7 @@ const Guia = app => {
       $('c-' + i).textContent = dist(m);
       $('b-' + i).style.flexGrow = m;
     });
+    paradas.pintar();
     pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
@@ -2926,7 +3234,7 @@ const Guia = app => {
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let guia = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let guia = null, paradas = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -3327,6 +3635,12 @@ const Guia = app => {
   const manana = new Date(Date.now() + 86400000);
   $('fecha').value = [manana.getFullYear(), manana.getMonth() + 1, manana.getDate()].map(n => String(n).padStart(2, '0')).join('-');
   for (const id of ['fecha', 'hora']) $(id).addEventListener('input', () => { if (candidatas.length) pintar(); });
+  paradas = Paradas({
+    mapa, poner, salida: salidaElegida,
+    puntoDe(id) { const p = buscarPunto(id), q = p && p.m && p.m.getLatLng(); return q ? [q.lat, q.lng] : null; },
+    actual: () => ({ circular, segundos: dibujada && dibujada.segundos }),
+    alCargar() { if (dibujada) pintar(); }
+  });
   guia = Guia({
     mapa, colores: COLOR, pin: pinDe,
     // La ruta que se está mirando, con lo justo para guardarla.
@@ -3343,6 +3657,7 @@ const Guia = app => {
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
+      paradas.ocultar(si);
       $('aviso-mapa').hidden = true;
     }
   });

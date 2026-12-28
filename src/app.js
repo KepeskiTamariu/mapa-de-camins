@@ -135,7 +135,7 @@
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); dibujada = null; foco = null; $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; foco = null; $('resultado').hidden = true; }
 
   function pedir() {
     clearTimeout(espera);
@@ -307,6 +307,7 @@
     if (baja > 0) avisos.push(`Hay ${dist(baja)} de confianza baja. Míralos en la foto aérea antes de salir.`);
     if (ruta.desmontar > 0) avisos.push(`Hay ${dist(ruta.desmontar)} donde toca bajarse de la bici.`);
     if (ruta.tunel >= 100) avisos.push(`Hay ${dist(ruta.tunel)} de túneles. Lleva luz: alguno puede estar a oscuras.`);
+    avisos.push(...paradas.avisos());
     if (l && l.tipo === 'madrugada') avisos.push(`Saldrías a oscuras: el sol sale a las ${hora(l.sale)}.`);
     if (l && l.tipo === 'justo') avisos.push(`Vas justo de luz: llegarías hacia las ${hora(l.llegada)} y el sol se pone a las ${hora(l.pone)}.`);
     if (z && z.some(x => x.q <= 100)) avisos.push(`Hay ${dist(z.filter(x => x.q <= 100).reduce((a, x) => a + x.metros, 0))} en zona inundable.`);
@@ -365,6 +366,7 @@
       $('c-' + i).textContent = dist(m);
       $('b-' + i).style.flexGrow = m;
     });
+    paradas.pintar();
     pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
@@ -382,7 +384,7 @@
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let guia = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let guia = null, paradas = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -783,6 +785,12 @@
   const manana = new Date(Date.now() + 86400000);
   $('fecha').value = [manana.getFullYear(), manana.getMonth() + 1, manana.getDate()].map(n => String(n).padStart(2, '0')).join('-');
   for (const id of ['fecha', 'hora']) $(id).addEventListener('input', () => { if (candidatas.length) pintar(); });
+  paradas = Paradas({
+    mapa, poner, salida: salidaElegida,
+    puntoDe(id) { const p = buscarPunto(id), q = p && p.m && p.m.getLatLng(); return q ? [q.lat, q.lng] : null; },
+    actual: () => ({ circular, segundos: dibujada && dibujada.segundos }),
+    alCargar() { if (dibujada) pintar(); }
+  });
   guia = Guia({
     mapa, colores: COLOR, pin: pinDe,
     // La ruta que se está mirando, con lo justo para guardarla.
@@ -799,6 +807,7 @@
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
+      paradas.ocultar(si);
       $('aviso-mapa').hidden = true;
     }
   });

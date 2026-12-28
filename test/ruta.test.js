@@ -258,3 +258,35 @@ test('bajar mucho a pie también cuenta para la dificultad', () => {
   const r = b => ({ ...cuadrada(10, 50), alturas: [b, 0] });
   assert.deepEqual([Vuelta.dificultad(r(0)).nivel, Vuelta.dificultad(r(900)).nivel, Vuelta.dificultad(r(900), 'bici').nivel], [0, 2, 0]);
 });
+
+const Transporte = require('../src/transporte.js');
+// Servicio 0: días 1 y 2; servicio 1: solo el día 1. Paradas 0 y 1 juntas, 2 a unos 11 km al este.
+const pt = { inicio: '2026-12-27', servicios: ['6', '2'], lineas: [['488', 'Vic - Sau', 0]], notas: ['Servei a la demanda'], fuentes: [{ nombre: 'bus', desde: '2026-12-28', hasta: '2026-12-29' }],
+  paradas: [['Plaça', 'Vic', 42.0012, 2.0012, 0], ['Vic (estació)', 'Vic', 42.0042, 2.0012, 0], ['Sau', 'Sau', 42.0012, 2.1312, 0]] };
+const zonasPt = {
+  '420_20': { v: [[0, 0, 2, 0, [], 7], [0, 1, 2, 0, [0], 8]], p: { 0: [600, 0, 16 + 0, 1430, 1, 16 + 3], 1: [605, 0, 16 + 0, 1450, 1, 48 + 3] } },
+  '420_21': { v: [[0, 0, 2, 0, [], 7], [0, 1, 2, 0, [0], 8]], p: { 2: [640, 0, 32 + 3, 1480, 1, 32 + 3] } } };
+test('horarios: días de servicio y viajes que pasan de medianoche', () => {
+  assert.deepEqual([0, 1, 2, 3].map(n => Transporte.circula(pt, 0, n)), [false, true, true, false]);
+  assert.equal(Transporte.numeroDia(pt, '2026-12-28'), 1);
+  assert.ok(Transporte.cubre(pt, '2026-12-28', 0) && !Transporte.cubre(pt, '2026-12-30', 0) && !Transporte.cubre(pt, '2026-12-27', 0));
+  assert.deepEqual(Transporte.pasos(pt, zonasPt['420_20'], 1, 1).map(x => x.min), [605]);
+  assert.deepEqual(Transporte.pasos(pt, zonasPt['420_20'], 1, 2).map(x => x.min), [10, 605]);
+});
+test('horarios: llegar, volver y directos', () => {
+  const vic = Transporte.cerca(pt, [42.0012, 2.0012]), sau = Transporte.cerca(pt, [42.0012, 2.1312]);
+  assert.deepEqual(vic.map(x => x.i), [0, 1]);
+  const v = Transporte.salidas(pt, zonasPt, vic, 1, 599);
+  assert.deepEqual(v.despues.map(x => [x.min, x.parada]), [[600, 0], [1430, 0]]);
+  assert.equal(Transporte.salidas(pt, zonasPt, vic, 2, 700).despues.length, 0);
+  assert.deepEqual(Transporte.llegadas(pt, zonasPt, sau, 1, 645).antes.map(x => x.min), [640]);
+  assert.equal(Transporte.llegadas(pt, zonasPt, sau, 1, 639).antes.length, 0);
+  assert.deepEqual(Transporte.directos(pt, zonasPt, vic, sau, 1).map(x => [x.sube.min, x.baja.orden]), [[600, 640], [1430, 1480]]);
+  assert.equal(Transporte.directos(pt, zonasPt, vic, vic, 1).filter(x => x.sube.min === 600).length, 0);
+});
+test('horarios: textos', () => {
+  assert.equal(Transporte.nombre(pt, 0), 'Plaça, Vic');
+  assert.equal(Transporte.nombre(pt, 1), 'Vic (estació)');
+  assert.equal(Transporte.linea(pt, 0), 'Bus 488');
+  assert.equal(Transporte.hora(1450), '00:10');
+});
