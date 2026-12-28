@@ -290,3 +290,33 @@ test('horarios: textos', () => {
   assert.equal(Transporte.linea(pt, 0), 'Bus 488');
   assert.equal(Transporte.hora(1450), '00:10');
 });
+
+const Servicios = require('../src/servicios.js');
+// Una recta de unos 8,3 km hacia el este por el paralelo 42; "ida y vuelta" la recorre dos veces.
+const recta = hasta(101, i => [42, 2 + i * 0.001]), servida = (puntos, coords = recta) => Servicios.enRuta(puntos, { coords, distancia: require('../src/seguir.js').preparar(coords).total });
+test('fuentes: solo las que están cerca, en orden y con su kilómetro', () => {
+  const r = servida([[0, 42.001, 2.08, 'B'], [0, 42, 2.02, 'A'], [0, 42.0025, 2.05, 'lejos'], [3, 42.004, 2.05, 'Refugi'], [3, 42.006, 2.05, 'lejos']]);
+  assert.deepEqual(r.agua.map(x => x.punto[3]), ['A', 'B']); assert.deepEqual(r.refugios.map(x => x.punto[3]), ['Refugi']);
+  assert.ok(Math.abs(r.agua[0].pasos[0].km - 1653) < 10); assert.ok(Math.abs(r.agua[1].pasos[0].metros - 111) < 2);
+});
+test('fuentes: el tramo sin agua solo cuenta la que consta como potable', () => {
+  const r = servida([[0, 42, 2.02, ''], [1, 42, 2.06, ''], [2, 42, 2.08, '']]);
+  assert.ok(Math.abs(r.seco.desde - 1653) < 10 && r.seco.hasta > 8200 && !r.seco.total);
+  assert.ok(servida([[1, 42, 2.06, '']]).seco.total);
+});
+test('fuentes: las muy juntas salen como una, la potable primero', () => {
+  const r = servida([[1, 42, 2.02, 'x'], [0, 42.001, 2.022, 'y'], [0, 42, 2.05, 'z']]);
+  assert.deepEqual(r.agua.map(x => [x.punto[3], x.mas]), [['y', 1], ['z', 0]]);
+});
+test('fuentes: en una ida y vuelta se pasa dos veces, y al volver aún queda una', () => {
+  const r = servida([[0, 42, 2.02, 'A']], [...recta, ...recta.slice(0, -1).reverse()]);
+  assert.equal(r.agua[0].pasos.length, 2);
+  assert.ok(Servicios.proximo(r.agua, 5000).km > 14000); assert.equal(Servicios.proximo(r.agua, 16000), null);
+  assert.equal(Servicios.proximo(r.agua, 0, p => p[0] === 1), null);
+});
+test('fuentes: textos sin prometer de más', () => {
+  assert.equal(Servicios.nombre([1, 0, 0, '', { manantial: 1 }]), 'Manantial sin nombre');
+  assert.equal(Servicios.nombre([5, 0, 0, '', { tipo: 'rock_shelter' }]), 'Abrigo de roca');
+  assert.equal(Servicios.nombre([5, 0, 0, '']), 'Cobijo');
+  assert.deepEqual(Servicios.notas([0, 0, 0, 'font', { legal: 0, seca: 1 }]), ['Consta como potable', 'Sin control sanitario', 'Puede estar seca según la época']);
+});

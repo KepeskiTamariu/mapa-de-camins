@@ -67,6 +67,7 @@
     <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
     <details id="transporte" class="caja"><summary>Llegar y volver en transporte público</summary><div id="pt-lista"></div></details>
+    <details id="servicios" class="caja"><summary><span>Fuentes y refugios en el camino<small id="sv-resumen"></small></span></summary><div id="sv-lista"></div></details>
     <section id="perfil" class="perfil" aria-labelledby="p-titulo">
       <h2 id="p-titulo">Subidas y bajadas</h2>
       <p id="p-resumen"></p>
@@ -145,11 +146,12 @@
   <div class="g-riel" aria-hidden="true"><i id="g-barra"></i></div>
   <p id="g-avance"></p>
   <p id="g-proximo"></p>
+  <p id="g-agua"></p>
   <p id="g-subida"></p>
   <div id="g-grafico" class="p-grafico" aria-hidden="true"></div>
   <p class="nota">Deja la web abierta y la pantalla encendida: apagada, no recibe tu posición. Gasta batería.</p>
 </section>
-<div class="zona-mapa"><div id="mapa"></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="paradas" class="foto" type="button" aria-pressed="false">Ver paradas</button><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
+<div class="zona-mapa"><div id="mapa"></div><div class="mandos"><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><p id="aviso-fuentes" class="aviso-paradas" role="status" hidden></p><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="paradas" class="foto" type="button" aria-pressed="false">Ver paradas</button><button id="fuentes" class="foto" type="button" aria-pressed="false">Ver fuentes y refugios</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
 <script id="perfil-pie" type="text/plain">/*PERFIL_PIE*/</script>
 <script id="perfil-bici" type="text/plain">/*PERFIL_BICI*/</script>
 <script>/*LEAFLET_JS*/</script>
@@ -162,6 +164,8 @@
 <script>/*SEGUIR*/</script>
 <script>/*TRANSPORTE*/</script>
 <script>/*PARADAS*/</script>
+<script>/*SERVICIOS*/</script>
+<script>/*FUENTES*/</script>
 <script>/*GUIA*/</script>
 <script>/*APP*/</script>
 </body>

@@ -1,0 +1,27 @@
+# Rehace una vez al mes las fuentes y los refugios con lo último de OpenStreetMap.
+name: Actualizar fuentes y refugios
+on:
+  schedule:
+    - cron: '41 3 2 * *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/fuentes.yml', 'fuentes/generar.py', 'fuentes/actualizar.sh']
+permissions:
+  contents: write
+concurrency: fuentes
+jobs:
+  fuentes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q osmium==4.*
+      - run: bash fuentes/actualizar.sh
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add fuentes
+          git diff --cached --quiet && exit 0
+          git commit -qm 'Fuentes y refugios actualizados'
+          git pull -q --rebase
+          git push -q

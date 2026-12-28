@@ -78,7 +78,7 @@ const Guia = app => {
       await escribir(ruta);
       mensaje = { id: ruta.id, mal: !!faltan, texto: lleno ? 'No queda sitio en este aparato. Borra alguna ruta guardada o libera espacio, y pulsa "Completar el mapa".'
         : faltan ? 'Se ha cortado y falta parte del mapa. Con buena conexión, pulsa "Completar el mapa".'
-        : 'Guardada. Ya puedes seguirla sin cobertura.' + (ruta.cruces && ruta.zonas ? '' : ' No he podido comprobar todos los cruces de agua y carreteras: puede faltar algún aviso.') };
+        : 'Guardada. Ya puedes seguirla sin cobertura.' + (ruta.cruces && ruta.zonas ? '' : ' No he podido comprobar todos los cruces de agua y carreteras: puede faltar algún aviso.') + (ruta.servicios ? '' : ' Va sin fuentes ni refugios: no los he podido cargar.') };
     } catch (e) {
       if (control.signal.aborted) { if (nueva) await quitar(datos.id); }
       else mensaje = { id: datos.id, mal: true, texto: 'No he podido guardarla. Comprueba tu conexión y vuelve a probar.' };
@@ -169,6 +169,7 @@ const Guia = app => {
     for (const x of viaje.avisos) L.circleMarker(x.p, { radius: 8, color: '#fff', weight: 2, fillColor: x.color, fillOpacity: 1 })
       .bindPopup(crear('span', { textContent: x.texto[0].toUpperCase() + x.texto.slice(1) + (x.nombre ? ': ' + x.nombre : '') + '.' })).addTo(c);
     for (const q of ruta.puntos) L.marker(q.p, { interactive: false, keyboard: false, icon: app.pin(q.letra) }).addTo(c);
+    ponerServicios();
     c.addTo(mapa); viaje.yo.addTo(mapa);
     mapa.invalidateSize({ animate: false });
     mapa.fitBounds(L.latLngBounds(ruta.coords), { padding: [35, 45], animate: false });
@@ -176,9 +177,28 @@ const Guia = app => {
     $('g-avance').textContent = `${dist(ruta.distancia)} en total · ${Ruta.tiempoTexto(ruta.segundos)}`;
     $('g-barra').style.width = '0'; $('g-proximo').textContent = '';
     $('g-subida').textContent = subidaDesde(0);
+    $('g-agua').textContent = aguaDesde(0);
     $('g-centrar').hidden = true;
     recordar({ id: ruta.id, avance: antes ? antes.avance : null, hora: Date.now() });
     vigilar();
+  }
+
+  // Las rutas guardadas antes de tener fuentes las reciben la primera vez que se abren con conexión.
+  function ponerServicios() {
+    const v = viaje, r = v.ruta;
+    if (r.servicios) return void [...r.servicios.agua, ...r.servicios.refugios].forEach(x => L.marker([x.punto[1], x.punto[2]], { keyboard: false, alt: Servicios.nombre(x.punto), icon: app.fuentes.icono(x.punto) }).bindPopup(() => app.fuentes.ficha(x.punto)).addTo(v.capas));
+    if (navigator.onLine) app.fuentes.deRuta(r).then(() => {
+      if (rutas.some(x => x.id === r.id)) escribir(r).catch(() => {});
+      if (viaje === v) { ponerServicios(); $('g-agua').textContent = aguaDesde(v.avance || 0); }
+    }).catch(() => {});
+  }
+  // La próxima agua potable y el próximo refugio, a partir de los metros recorridos.
+  function aguaDesde(d) {
+    const s = viaje.ruta.servicios;
+    if (!s) return '';
+    const a = Servicios.proximo(s.agua, d, p => p[0] === 0), r = Servicios.proximo(s.refugios, d);
+    const cual = x => `en ${dist(x.km - d)}${x.punto[3] ? ' (' + x.punto[3] + ')' : ''}`;
+    return (a ? `Próxima agua potable ${cual(a)}.` : 'No consta más agua potable en la ruta.') + (r ? ` ${r.punto[0] === 5 ? 'Cobijo' : 'Refugio'} ${cual(r)}.` : '');
   }
 
   // La subida en la que estás o la próxima, a partir de los metros recorridos.
@@ -240,6 +260,7 @@ const Guia = app => {
       $('g-avance').textContent = `Llevas ${dist(u.avance)} · quedan ${dist(queda)}, unos ${Ruta.tiempoTexto(resta)}`;
       grafico.marcar(d);
       $('g-subida').textContent = subidaDesde(d);
+      $('g-agua').textContent = aguaDesde(viaje.avance = d);
       $('g-barra').style.width = parte * 100 + '%';
       const x = viaje.avisos.find(a => a.km > u.avance + 5);
       $('g-proximo').textContent = x ? `En ${dist(x.km - u.avance)}: ${x.texto}${x.nombre ? ' (' + x.nombre + ')' : ''}.` : '';

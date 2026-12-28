@@ -746,22 +746,32 @@ button:disabled { opacity: .5; cursor: wait; }
 .vistas button { padding: 0 2px; font-size: 15px; }
 .vistas button:nth-child(2), .vistas button:nth-child(3) { border-radius: 0; }
 .vistas { margin: 14px 0 4px; }
-.foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
-.zona-mapa #paradas { left: 160px; }
-.guiando #paradas { display: none; }
-.aviso-paradas { position: absolute; z-index: 900; left: 12px; bottom: 82px; margin: 0; padding: 6px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; font-size: 14px; }
+.mandos { position: absolute; z-index: 900; left: 12px; right: 60px; bottom: 30px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+.mandos > * { pointer-events: auto; }
+.mandos p { flex: 0 1 auto; margin-right: 100%; }
+.foto { box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
+.guiando #paradas, .guiando #fuentes { display: none; }
+.aviso-paradas { margin: 0; padding: 6px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; font-size: 14px; }
 .pt { display: grid; place-items: center; }
 .pt span { width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid #fff; border-radius: 6px; background: #00705c; box-shadow: 0 1px 3px #0007; }
 .pt-tren span { width: 26px; height: 26px; border-radius: 50%; background: #a3006d; }
 .pt svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sv span { width: 24px; height: 24px; border-radius: 50%; background: #0072b2; }
+.sv-1 span { background: #fff; border-color: #0072b2; }
+.sv-1 svg { stroke: #0072b2; }
+.sv-2 span { background: #5d6673; }
+.sv-3 span, .sv-4 span, .sv-5 span { border-radius: 6px; background: #7a3e00; }
+.sv-4 span, .sv-5 span { background: #fff; border-color: #7a3e00; }
+.sv-4 svg, .sv-5 svg { stroke: #7a3e00; }
 .pt-ficha ul { list-style: none; margin: 0; padding: 0; }
 .pt-ficha li { padding: 5px 0; border-top: 1px solid var(--linea); }
 .pt-usar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .pt-usar button { flex: 1 1 auto; background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 650; }
 .pt-titulo { font-weight: 650; }
-#transporte { margin-top: 10px; }
-#transporte h3 { margin: 12px 0 2px; font-size: 15px; }
-#transporte .revisar button { background: none; }
+#transporte, #servicios { margin-top: 10px; }
+#servicios summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
+#transporte h3, #servicios h3 { margin: 12px 0 2px; font-size: 15px; }
+#transporte .revisar button, #servicios .revisar button { background: none; }
 .perfil p { margin: 4px 0; }
 .p-grafico { margin: 6px 0 2px; border-radius: 6px; }
 .p-grafico svg { display: block; font: 12px system-ui, sans-serif; fill: var(--suave); }
@@ -776,7 +786,7 @@ button:disabled { opacity: .5; cursor: wait; }
 .p-leyenda { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--suave); }
 .p-leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
 .p-leyenda b { flex-basis: 100%; font-weight: 600; }
-#g-subida:empty { display: none; }
+#g-subida:empty, #g-agua:empty { display: none; }
 .barra { display: flex; height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; }
 .barra i { flex: 0 0 0; }
 .raya.discontinua { background: repeating-linear-gradient(90deg, #7a1fa2 0 7px, #0000 7px 10px); }
@@ -818,8 +828,8 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
 .yo circle { stroke: #fff; stroke-width: 3; }
 @media (max-width: 759px) {
   .guia { flex: 0 0 auto; max-height: 48dvh; padding: 10px 14px; border: 0; border-top: 1px solid var(--linea); }
-  .foto { bottom: 42px; }
-  .aviso-paradas { bottom: 94px; }
+  .mandos { bottom: 42px; right: 12px; gap: 6px; }
+  .foto { padding: 0 10px; font-size: 15px; }
   .con-ficha .foto { display: none; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   .zona-mapa { order: -1; flex: 1 1 50%; }
@@ -885,6 +895,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
     <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
     <details id="transporte" class="caja"><summary>Llegar y volver en transporte público</summary><div id="pt-lista"></div></details>
+    <details id="servicios" class="caja"><summary><span>Fuentes y refugios en el camino<small id="sv-resumen"></small></span></summary><div id="sv-lista"></div></details>
     <section id="perfil" class="perfil" aria-labelledby="p-titulo">
       <h2 id="p-titulo">Subidas y bajadas</h2>
       <p id="p-resumen"></p>
@@ -963,11 +974,12 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   <div class="g-riel" aria-hidden="true"><i id="g-barra"></i></div>
   <p id="g-avance"></p>
   <p id="g-proximo"></p>
+  <p id="g-agua"></p>
   <p id="g-subida"></p>
   <div id="g-grafico" class="p-grafico" aria-hidden="true"></div>
   <p class="nota">Deja la web abierta y la pantalla encendida: apagada, no recibe tu posición. Gasta batería.</p>
 </section>
-<div class="zona-mapa"><div id="mapa"></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="paradas" class="foto" type="button" aria-pressed="false">Ver paradas</button><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
+<div class="zona-mapa"><div id="mapa"></div><div class="mandos"><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><p id="aviso-fuentes" class="aviso-paradas" role="status" hidden></p><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="paradas" class="foto" type="button" aria-pressed="false">Ver paradas</button><button id="fuentes" class="foto" type="button" aria-pressed="false">Ver fuentes y refugios</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
 <script id="perfil-pie" type="text/plain"># Perfil a pie de Mapa de camins para BRouter.
 # Orden de preferencia: camino fiable > camino rural > carretera tranquila > sendero dudoso > carretera con trafico.
 # 10000 = prohibido.
@@ -2535,6 +2547,187 @@ function Paradas({ mapa, puntoDe, poner, salida, actual, alCargar }) {
   return { pintar, avisos: () => avisosHechos, olvidar() { hecha = null; avisosHechos = []; vez++; }, ocultar(si) { if (visibles) { si ? capa.remove() : capa.addTo(mapa); if (si) aviso(''); else pintarMapa(); } } };
 }
 </script>
+<script>// Fuentes y refugios junto a una ruta. Sin mapa ni red, para poder probarlo aparte. El archivo lo hace fuentes/generar.py.
+const Servicios = (Seguir => {
+  // Cada punto: [clase, latitud, longitud, nombre, datos].
+  const CLASES = [
+    { tipo: 'agua', nombre: 'Fuente', detalle: 'Consta como potable' },
+    { tipo: 'agua', nombre: 'Fuente', detalle: 'No consta si es potable' },
+    { tipo: 'agua', nombre: 'Fuente no potable', detalle: 'Consta como no potable' },
+    { tipo: 'refugio', nombre: 'Refugio guardado', detalle: 'Refugio guardado. Llama antes: puede estar cerrado o lleno' },
+    { tipo: 'refugio', nombre: 'Refugio libre', detalle: 'Refugio sin guarda. No consta en qué estado está' },
+    { tipo: 'refugio', nombre: 'Cobijo', detalle: 'Techo o cobijo sencillo, no para dormir' }
+  ];
+  const COBIJOS = { lean_to: 'Cobertizo abierto', picnic_shelter: 'Techo de área de pícnic', rock_shelter: 'Abrigo de roca', weather_shelter: 'Cobijo para el mal tiempo' };
+  const CERCA = { agua: 200, refugio: 500 }; // metros en línea recta a los que se considera "en el camino"
+  const JUNTAS = 400; // fuentes a menos de estos metros de ruta se enseñan como una
+
+  const datosDe = p => p[4] || {};
+  const tipo = p => CLASES[p[0]].tipo;
+  const nombre = p => p[3] ? p[3].replace(/^./, c => c.toUpperCase()) : p[0] === 5 && COBIJOS[datosDe(p).tipo] || (p[0] === 1 && datosDe(p).manantial ? 'Manantial' : CLASES[p[0]].nombre) + (p[0] === 5 ? '' : ' sin nombre');
+  // Lo que se sabe del punto, en frases sueltas.
+  function notas(p) {
+    const d = datosDe(p), out = [CLASES[p[0]].detalle];
+    if (d.legal === 0) out.push('Sin control sanitario');
+    if (d.seca) out.push('Puede estar seca según la época');
+    if (p[0] === 5 && p[3] && COBIJOS[d.tipo]) out.push(COBIJOS[d.tipo]);
+    if (/^\d+$/.test(d.plazas || '')) out.push(d.plazas === '1' ? '1 plaza' : d.plazas + ' plazas');
+    if (d.llave) out.push('Puede tener el acceso limitado');
+    return out;
+  }
+
+  // Veces que la ruta pasa cerca de un punto: [{ km, metros }]. En una ida y vuelta son dos.
+  function pasadas(linea, p, radio) {
+    const kx = Math.cos(p[1] * Math.PI / 180) * 111195, ky = 111195, out = [];
+    let cur = null;
+    for (let i = 1; i < linea.coords.length; i++) {
+      const a = linea.coords[i - 1], b = linea.coords[i];
+      const ax = (a[1] - p[2]) * kx, ay = (a[0] - p[1]) * ky, dx = (b[1] - a[1]) * kx, dy = (b[0] - a[0]) * ky, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, metros = Math.hypot(ax + t * dx, ay + t * dy);
+      if (metros > radio) continue;
+      const km = linea.km[i - 1] + t * (linea.km[i] - linea.km[i - 1]);
+      if (cur && linea.km[i - 1] - cur.fin < 500) { cur.fin = linea.km[i]; if (metros < cur.metros) { cur.km = km; cur.metros = metros; } }
+      else out.push(cur = { km, metros, fin: linea.km[i] });
+    }
+    return out.map(({ km, metros }) => ({ km, metros }));
+  }
+
+  // { agua, refugios, seco }. Cada elemento: { punto, pasos: [{ km, metros }], mas }. "mas" = otras fuentes al lado que no se repiten.
+  // seco = el tramo más largo sin agua que conste como potable: { desde, hasta, total }.
+  function enRuta(puntos, ruta) {
+    const linea = Seguir.preparar(ruta.coords), escala = linea.total ? ruta.distancia / linea.total : 1;
+    let s = 90, n = -90, o = 180, e = -180;
+    for (const [lat, lon] of ruta.coords) { s = Math.min(s, lat); n = Math.max(n, lat); o = Math.min(o, lon); e = Math.max(e, lon); }
+    const cerca = puntos.filter(p => p[1] > s - 0.006 && p[1] < n + 0.006 && p[2] > o - 0.008 && p[2] < e + 0.008)
+      .map(punto => ({ punto, mas: 0, pasos: pasadas(linea, punto, CERCA[tipo(punto)]).map(x => ({ km: x.km * escala, metros: x.metros })) }))
+      .filter(x => x.pasos.length).sort((a, b) => a.pasos[0].km - b.pasos[0].km);
+    const agua = [];
+    let grupo = null;
+    for (const x of cerca) {
+      if (tipo(x.punto) !== 'agua') continue;
+      if (!grupo || x.pasos[0].km - grupo.desde > JUNTAS) { grupo = { desde: x.pasos[0].km, x: [] }; agua.push(grupo); }
+      grupo.x.push(x);
+    }
+    const potables = cerca.filter(x => x.punto[0] === 0).flatMap(x => x.pasos.map(q => q.km)).sort((a, b) => a - b);
+    const hitos = [0, ...potables, ruta.distancia];
+    let seco = { desde: 0, hasta: 0 };
+    for (let i = 1; i < hitos.length; i++) if (hitos[i] - hitos[i - 1] > seco.hasta - seco.desde) seco = { desde: hitos[i - 1], hasta: hitos[i] };
+    return {
+      agua: agua.map(({ x }) => ({ ...x.reduce((a, b) => b.punto[0] < a.punto[0] || b.punto[0] === a.punto[0] && b.pasos[0].metros < a.pasos[0].metros ? b : a), mas: x.length - 1 })),
+      refugios: cerca.filter(x => tipo(x.punto) === 'refugio'),
+      seco: { ...seco, total: !potables.length }
+    };
+  }
+
+  // Lo próximo que queda por delante: { punto, km, metros }, o null.
+  function proximo(lista, avance, vale = () => true) {
+    let mejor = null;
+    for (const x of lista) if (vale(x.punto)) for (const q of x.pasos) if (q.km > avance && (!mejor || q.km < mejor.km)) mejor = { punto: x.punto, ...q };
+    return mejor;
+  }
+
+  return { CLASES, CERCA, tipo, datosDe, nombre, notas, enRuta, proximo };
+})(typeof module !== 'undefined' ? require('./seguir.js') : Seguir);
+if (typeof module !== 'undefined') module.exports = Servicios;
+</script>
+<script>// Fuentes y refugios: se ven en el mapa y, con una ruta hecha, dice cuáles quedan en el camino.
+function Fuentes({ mapa, actual, usos, alCargar }) {
+  const $ = id => document.getElementById(id), S = Servicios, dist = Ruta.distanciaTexto;
+  const MAXIMO = 250; // puntos a la vez en el mapa
+  const GOTA = '<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3Z"/>', CASA = '<path d="M3 12 12 4l9 8M6 10v10h12V10"/>', TECHO = '<path d="M3 11 12 5l9 6M6 10v10M18 10v10"/>';
+  const DIBUJO = [GOTA, GOTA, GOTA + '<path d="M4 4l16 16"/>', CASA + '<path d="M10 20v-6h4v6"/>', CASA, TECHO];
+  const nuevo = (tag, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tag), props); e.append(...hijos); return e; };
+  const icono = p => L.divIcon({ className: `pt sv sv-${p[0]}`, html: `<span><svg viewBox="0 0 24 24" aria-hidden="true">${DIBUJO[p[0]]}</svg></span>`, iconSize: [32, 32] });
+  let datos = null, cargando = null, visibles = false, apartado = false, ruta = null;
+  const capa = L.layerGroup().addTo(mapa), puestas = new Map();
+
+  const cargar = () => cargando ??= fetch('fuentes/puntos.json', { signal: AbortSignal.timeout(30000) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { datos = d; }).catch(e => { cargando = null; throw e; });
+  // Lo que hay junto a una ruta; se guarda en ella.
+  const deRuta = async r => { await cargar(); return r.servicios ??= S.enRuta(datos.puntos, r); };
+
+  // ---------- En el mapa ----------
+  function aviso(t) { $('aviso-fuentes').textContent = t; $('aviso-fuentes').hidden = !t; }
+  function pintarMapa() {
+    const ver = new Set(ruta && ruta.servicios ? [...ruta.servicios.agua, ...ruta.servicios.refugios].map(x => x.punto) : []);
+    if (visibles && datos) {
+      const lim = mapa.getBounds().pad(0.05), dentro = datos.puntos.filter(p => lim.contains([p[1], p[2]])), refugios = dentro.filter(p => p[0] === 3 || p[0] === 4);
+      const caben = dentro.length <= MAXIMO, algunos = refugios.length && refugios.length <= MAXIMO;
+      for (const p of caben ? dentro : algunos ? refugios : []) ver.add(p);
+      aviso(!dentro.length ? 'No constan fuentes ni refugios en esta zona.' : caben ? '' : algunos ? 'Acerca el mapa para ver también las fuentes y los cobijos.' : 'Acerca el mapa para ver las fuentes y los refugios.');
+    }
+    for (const [p, m] of puestas) if (!ver.has(p)) { m.remove(); puestas.delete(p); }
+    for (const p of ver) if (!puestas.has(p))
+      puestas.set(p, L.marker([p[1], p[2]], { title: S.nombre(p), alt: `${S.nombre(p)}. ${S.CLASES[p[0]].detalle}`, zIndexOffset: -1000, icon: icono(p) }).on('click', () => abrir(p)).addTo(capa));
+  }
+  async function mostrar(si) {
+    visibles = si;
+    $('fuentes').setAttribute('aria-pressed', String(si));
+    $('fuentes').textContent = si ? 'Ocultar fuentes y refugios' : 'Ver fuentes y refugios';
+    aviso(si && !datos ? 'Cargando las fuentes…' : '');
+    if (!si) return pintarMapa();
+    try { await cargar(); pintarMapa(); }
+    catch { if (visibles) { await mostrar(false); aviso('No he podido cargar las fuentes. Vuelve a probar.'); setTimeout(() => { if (!visibles) aviso(''); }, 5000); } }
+  }
+  $('fuentes').addEventListener('click', () => mostrar(!visibles));
+  mapa.on('moveend', () => { if (visibles && !apartado) pintarMapa(); });
+
+  // ---------- Un punto ----------
+  function ficha(p) {
+    const d = S.datosDe(p), caja = nuevo('div', { className: 'pt-ficha' }, nuevo('strong', { textContent: S.nombre(p) }), ...S.notas(p).map(t => nuevo('p', { textContent: t + '.' })));
+    if (d.abre) caja.append(nuevo('p', { textContent: 'Horario apuntado: ' + d.abre }));
+    if (d.tel) caja.append(nuevo('p', {}, 'Teléfono: ', ...d.tel.split(';').flatMap((t, i) => [i ? ', ' : '', nuevo('a', { href: 'tel:' + t.replace(/[^+\d]/g, ''), textContent: t.trim() })])));
+    if (/^https?:\/\//.test(d.web || '')) caja.append(nuevo('p', {}, nuevo('a', { href: d.web, target: '_blank', rel: 'noopener', textContent: 'Página del refugio' })));
+    return caja;
+  }
+  function abrir(p) {
+    const caja = ficha(p), usar = nuevo('div', { className: 'pt-usar' });
+    for (const [texto, accion] of usos()) usar.append(nuevo('button', { type: 'button', textContent: texto, onclick: () => { mapa.closePopup(); accion(p[1], p[2], S.nombre(p)); } }));
+    caja.append(usar);
+    L.popup({ maxWidth: 270, minWidth: 200, autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [60, 12] }).setLatLng([p[1], p[2]]).setContent(caja).openOn(mapa);
+  }
+
+  // ---------- En el camino ----------
+  const enKm = m => 'Km ' + (m / 1000).toFixed(1).replace('.', ',');
+  const texto = t => nuevo('p', { className: 'nota', textContent: t });
+  const lista = l => nuevo('ul', { className: 'revisar' }, ...l.map(x => {
+    const q = x.pasos[0], otra = x.pasos.slice(1).map(y => enKm(y.km).toLowerCase());
+    const donde = q.metros < 30 ? 'Al lado de la ruta' : `A ${dist(q.metros)} de la ruta`;
+    return nuevo('li', {}, nuevo('button', { type: 'button', onclick: () => { mapa.setView([x.punto[1], x.punto[2]], 16, { animate: false }); abrir(x.punto); } },
+      nuevo('strong', { textContent: `${enKm(q.km)} · ${S.nombre(x.punto)}` }),
+      nuevo('small', { textContent: `${S.notas(x.punto).join('. ')}. ${donde}${otra.length ? ', y otra vez en el ' + otra.join(' y el ') : ''}.${x.mas ? ` Hay ${x.mas} más cerca.` : ''}` })));
+  }));
+  const cuantos = (n, uno, varios) => n ? n + ' ' + (n === 1 ? uno : varios) : '';
+  function pintar() {
+    const r = actual();
+    if (!r) return;
+    if (ruta !== r) { ruta = r; pintarMapa(); }
+    if (!r.servicios) {
+      $('sv-resumen').textContent = '';
+      $('sv-lista').replaceChildren(texto('Buscando fuentes y refugios…'));
+      deRuta(r).then(() => { if (actual() === r) alCargar(); }).catch(() => {
+        if (actual() === r) $('sv-lista').replaceChildren(texto('No he podido cargar las fuentes y los refugios. No des por hecho que no hay.'), nuevo('button', { type: 'button', className: 'ancho', textContent: 'Volver a probar', onclick: pintar }));
+      });
+      return;
+    }
+    pintarMapa();
+    const { agua, refugios, seco } = r.servicios;
+    $('sv-resumen').textContent = [cuantos(agua.length, 'punto de agua', 'puntos de agua'), cuantos(refugios.length, 'refugio o cobijo', 'refugios o cobijos')].filter(Boolean).join(' y ') || 'No consta ninguno';
+    $('sv-lista').replaceChildren(nuevo('h3', { textContent: 'Agua' }),
+      texto(seco.total ? 'No consta agua potable en toda la ruta. Llévala de casa.' : `El tramo más largo sin agua potable que conste es de ${dist(seco.hasta - seco.desde)}: del ${enKm(seco.desde).toLowerCase()} al ${enKm(seco.hasta).toLowerCase()}.`),
+      ...(agua.length ? [lista(agua)] : []), nuevo('h3', { textContent: 'Refugios y cobijos' }),
+      ...(refugios.length ? [lista(refugios)] : [texto(`No consta ninguno a menos de ${dist(S.CERCA.refugio)}.`)]),
+      texto(`Busco agua a menos de ${dist(S.CERCA.agua)} de la ruta y refugios a menos de ${dist(S.CERCA.refugio)}, en línea recta. Los datos son de OpenStreetMap${datos && datos.fecha ? ' (' + datos.fecha.split('-').reverse().map(Number).join('/') + ')' : ''}: puede faltar alguno, y una fuente puede estar seca o cortada.`));
+  }
+
+  return {
+    pintar, deRuta, icono, ficha,
+    avisos: () => { const r = actual(); return r && r.servicios && r.servicios.seco.total && r.distancia >= 5000 ? ['No consta agua potable en toda la ruta. Llévala de casa.'] : []; },
+    olvidar() { ruta = null; pintarMapa(); },
+    ocultar(si) { apartado = si; if (si) { capa.remove(); aviso(''); } else { capa.addTo(mapa); pintarMapa(); } }
+  };
+}
+</script>
 <script>// Guardar rutas en el aparato y seguirlas sin cobertura. "app" trae lo que hace falta de la pantalla principal.
 const Guia = app => {
   const $ = id => document.getElementById(id), { mapa, colores } = app;
@@ -2615,7 +2808,7 @@ const Guia = app => {
       await escribir(ruta);
       mensaje = { id: ruta.id, mal: !!faltan, texto: lleno ? 'No queda sitio en este aparato. Borra alguna ruta guardada o libera espacio, y pulsa "Completar el mapa".'
         : faltan ? 'Se ha cortado y falta parte del mapa. Con buena conexión, pulsa "Completar el mapa".'
-        : 'Guardada. Ya puedes seguirla sin cobertura.' + (ruta.cruces && ruta.zonas ? '' : ' No he podido comprobar todos los cruces de agua y carreteras: puede faltar algún aviso.') };
+        : 'Guardada. Ya puedes seguirla sin cobertura.' + (ruta.cruces && ruta.zonas ? '' : ' No he podido comprobar todos los cruces de agua y carreteras: puede faltar algún aviso.') + (ruta.servicios ? '' : ' Va sin fuentes ni refugios: no los he podido cargar.') };
     } catch (e) {
       if (control.signal.aborted) { if (nueva) await quitar(datos.id); }
       else mensaje = { id: datos.id, mal: true, texto: 'No he podido guardarla. Comprueba tu conexión y vuelve a probar.' };
@@ -2706,6 +2899,7 @@ const Guia = app => {
     for (const x of viaje.avisos) L.circleMarker(x.p, { radius: 8, color: '#fff', weight: 2, fillColor: x.color, fillOpacity: 1 })
       .bindPopup(crear('span', { textContent: x.texto[0].toUpperCase() + x.texto.slice(1) + (x.nombre ? ': ' + x.nombre : '') + '.' })).addTo(c);
     for (const q of ruta.puntos) L.marker(q.p, { interactive: false, keyboard: false, icon: app.pin(q.letra) }).addTo(c);
+    ponerServicios();
     c.addTo(mapa); viaje.yo.addTo(mapa);
     mapa.invalidateSize({ animate: false });
     mapa.fitBounds(L.latLngBounds(ruta.coords), { padding: [35, 45], animate: false });
@@ -2713,9 +2907,28 @@ const Guia = app => {
     $('g-avance').textContent = `${dist(ruta.distancia)} en total · ${Ruta.tiempoTexto(ruta.segundos)}`;
     $('g-barra').style.width = '0'; $('g-proximo').textContent = '';
     $('g-subida').textContent = subidaDesde(0);
+    $('g-agua').textContent = aguaDesde(0);
     $('g-centrar').hidden = true;
     recordar({ id: ruta.id, avance: antes ? antes.avance : null, hora: Date.now() });
     vigilar();
+  }
+
+  // Las rutas guardadas antes de tener fuentes las reciben la primera vez que se abren con conexión.
+  function ponerServicios() {
+    const v = viaje, r = v.ruta;
+    if (r.servicios) return void [...r.servicios.agua, ...r.servicios.refugios].forEach(x => L.marker([x.punto[1], x.punto[2]], { keyboard: false, alt: Servicios.nombre(x.punto), icon: app.fuentes.icono(x.punto) }).bindPopup(() => app.fuentes.ficha(x.punto)).addTo(v.capas));
+    if (navigator.onLine) app.fuentes.deRuta(r).then(() => {
+      if (rutas.some(x => x.id === r.id)) escribir(r).catch(() => {});
+      if (viaje === v) { ponerServicios(); $('g-agua').textContent = aguaDesde(v.avance || 0); }
+    }).catch(() => {});
+  }
+  // La próxima agua potable y el próximo refugio, a partir de los metros recorridos.
+  function aguaDesde(d) {
+    const s = viaje.ruta.servicios;
+    if (!s) return '';
+    const a = Servicios.proximo(s.agua, d, p => p[0] === 0), r = Servicios.proximo(s.refugios, d);
+    const cual = x => `en ${dist(x.km - d)}${x.punto[3] ? ' (' + x.punto[3] + ')' : ''}`;
+    return (a ? `Próxima agua potable ${cual(a)}.` : 'No consta más agua potable en la ruta.') + (r ? ` ${r.punto[0] === 5 ? 'Cobijo' : 'Refugio'} ${cual(r)}.` : '');
   }
 
   // La subida en la que estás o la próxima, a partir de los metros recorridos.
@@ -2777,6 +2990,7 @@ const Guia = app => {
       $('g-avance').textContent = `Llevas ${dist(u.avance)} · quedan ${dist(queda)}, unos ${Ruta.tiempoTexto(resta)}`;
       grafico.marcar(d);
       $('g-subida').textContent = subidaDesde(d);
+      $('g-agua').textContent = aguaDesde(viaje.avance = d);
       $('g-barra').style.width = parte * 100 + '%';
       const x = viaje.avisos.find(a => a.km > u.avance + 5);
       $('g-proximo').textContent = x ? `En ${dist(x.km - u.avance)}: ${x.texto}${x.nombre ? ' (' + x.nombre + ')' : ''}.` : '';
@@ -2985,7 +3199,7 @@ const Guia = app => {
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; foco = null; $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); foco = null; $('resultado').hidden = true; }
 
   function pedir() {
     clearTimeout(espera);
@@ -3157,7 +3371,7 @@ const Guia = app => {
     if (baja > 0) avisos.push(`Hay ${dist(baja)} de confianza baja. Míralos en la foto aérea antes de salir.`);
     if (ruta.desmontar > 0) avisos.push(`Hay ${dist(ruta.desmontar)} donde toca bajarse de la bici.`);
     if (ruta.tunel >= 100) avisos.push(`Hay ${dist(ruta.tunel)} de túneles. Lleva luz: alguno puede estar a oscuras.`);
-    avisos.push(...paradas.avisos());
+    avisos.push(...paradas.avisos(), ...fuentes.avisos());
     if (l && l.tipo === 'madrugada') avisos.push(`Saldrías a oscuras: el sol sale a las ${hora(l.sale)}.`);
     if (l && l.tipo === 'justo') avisos.push(`Vas justo de luz: llegarías hacia las ${hora(l.llegada)} y el sol se pone a las ${hora(l.pone)}.`);
     if (z && z.some(x => x.q <= 100)) avisos.push(`Hay ${dist(z.filter(x => x.q <= 100).reduce((a, x) => a + x.metros, 0))} en zona inundable.`);
@@ -3217,6 +3431,7 @@ const Guia = app => {
       $('b-' + i).style.flexGrow = m;
     });
     paradas.pintar();
+    fuentes.pintar();
     pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
@@ -3234,7 +3449,7 @@ const Guia = app => {
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let guia = null, paradas = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let guia = null, paradas = null, fuentes = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -3341,6 +3556,7 @@ const Guia = app => {
       for (const x of ruta.cruces.agua) marcas.push({ p: x.p, nombre: 'Posible cruce de agua' + (x.nombre ? ': ' + x.nombre : '') });
       for (const x of ruta.cruces.rapidas) marcas.push({ p: x.p, nombre: 'Posible cruce de carretera rápida' + (x.nombre ? ': ' + x.nombre : '') });
     }
+    if (ruta.servicios) for (const x of [...ruta.servicios.agua, ...ruta.servicios.refugios]) marcas.push({ p: [x.punto[1], x.punto[2]], nombre: `${Servicios.nombre(x.punto)} (${Servicios.CLASES[x.punto[0]].detalle.split('.')[0].toLowerCase()})` });
     const titulo = tituloRuta('Mapa de camins');
     const url = URL.createObjectURL(new Blob([Ruta.gpx(ruta, titulo, marcas)], { type: 'application/gpx+xml' }));
     const e = Object.assign(document.createElement('a'), { href: url, download: titulo.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx' });
@@ -3641,14 +3857,33 @@ const Guia = app => {
     actual: () => ({ circular, segundos: dibujada && dibujada.segundos }),
     alCargar() { if (dibujada) pintar(); }
   });
+  // Añade una parada en el sitio del recorrido que le toca.
+  function pasarPor(lat, lon, nombre) {
+    const linea = dibujada && Seguir.preparar(dibujada.coords), km = p => Seguir.ubicar(linea, p).avance;
+    let k = puntos.length - 1;
+    if (linea) { const d = km([lat, lon]), j = puntos.findIndex((p, i) => i && i < k && p.m && km([p.m.getLatLng().lat, p.m.getLatLng().lng]) > d); if (j > 0) k = j; }
+    const p = { id: 'P' + (++serie) };
+    puntos.splice(k, 0, p);
+    poner(p.id, lat, lon, nombre);
+  }
+  fuentes = Fuentes({
+    mapa, actual: () => dibujada,
+    // Qué se puede hacer con una fuente o un refugio según lo que ya hay puesto.
+    usos() {
+      if (circular) return [['Empezar y acabar aquí', (...x) => poner('A', ...x)]];
+      if (completos()) return puntos.length - 2 < MAX_PARADAS ? [['Pasar por aquí', pasarPor]] : [];
+      return [['Empezar aquí', (...x) => poner('A', ...x)], ['Acabar aquí', (...x) => poner('B', ...x)]];
+    },
+    alCargar() { if (dibujada) pintar(); }
+  });
   guia = Guia({
-    mapa, colores: COLOR, pin: pinDe,
+    mapa, fuentes, colores: COLOR, pin: pinDe,
     // La ruta que se está mirando, con lo justo para guardarla.
     actual() {
       const r = dibujada;
       if (!r) return null;
       const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: tituloRuta('Ruta'), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
-      datos.completar = async () => { await analizar(r); return { cruces: r.cruces, zonas: r.zonas }; };
+      datos.completar = async () => { await Promise.all([analizar(r), fuentes.deRuta(r).catch(() => {})]); return { cruces: r.cruces, zonas: r.zonas, servicios: r.servicios }; };
       return datos;
     },
     // Quita o devuelve al mapa lo que se estaba planificando.
@@ -3657,7 +3892,7 @@ const Guia = app => {
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
-      paradas.ocultar(si);
+      paradas.ocultar(si); fuentes.ocultar(si);
       $('aviso-mapa').hidden = true;
     }
   });

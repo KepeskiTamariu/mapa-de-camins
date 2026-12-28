@@ -135,7 +135,7 @@
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; foco = null; $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); foco = null; $('resultado').hidden = true; }
 
   function pedir() {
     clearTimeout(espera);
@@ -307,7 +307,7 @@
     if (baja > 0) avisos.push(`Hay ${dist(baja)} de confianza baja. Míralos en la foto aérea antes de salir.`);
     if (ruta.desmontar > 0) avisos.push(`Hay ${dist(ruta.desmontar)} donde toca bajarse de la bici.`);
     if (ruta.tunel >= 100) avisos.push(`Hay ${dist(ruta.tunel)} de túneles. Lleva luz: alguno puede estar a oscuras.`);
-    avisos.push(...paradas.avisos());
+    avisos.push(...paradas.avisos(), ...fuentes.avisos());
     if (l && l.tipo === 'madrugada') avisos.push(`Saldrías a oscuras: el sol sale a las ${hora(l.sale)}.`);
     if (l && l.tipo === 'justo') avisos.push(`Vas justo de luz: llegarías hacia las ${hora(l.llegada)} y el sol se pone a las ${hora(l.pone)}.`);
     if (z && z.some(x => x.q <= 100)) avisos.push(`Hay ${dist(z.filter(x => x.q <= 100).reduce((a, x) => a + x.metros, 0))} en zona inundable.`);
@@ -367,6 +367,7 @@
       $('b-' + i).style.flexGrow = m;
     });
     paradas.pintar();
+    fuentes.pintar();
     pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
@@ -384,7 +385,7 @@
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let guia = null, paradas = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let guia = null, paradas = null, fuentes = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -491,6 +492,7 @@
       for (const x of ruta.cruces.agua) marcas.push({ p: x.p, nombre: 'Posible cruce de agua' + (x.nombre ? ': ' + x.nombre : '') });
       for (const x of ruta.cruces.rapidas) marcas.push({ p: x.p, nombre: 'Posible cruce de carretera rápida' + (x.nombre ? ': ' + x.nombre : '') });
     }
+    if (ruta.servicios) for (const x of [...ruta.servicios.agua, ...ruta.servicios.refugios]) marcas.push({ p: [x.punto[1], x.punto[2]], nombre: `${Servicios.nombre(x.punto)} (${Servicios.CLASES[x.punto[0]].detalle.split('.')[0].toLowerCase()})` });
     const titulo = tituloRuta('Mapa de camins');
     const url = URL.createObjectURL(new Blob([Ruta.gpx(ruta, titulo, marcas)], { type: 'application/gpx+xml' }));
     const e = Object.assign(document.createElement('a'), { href: url, download: titulo.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx' });
@@ -791,14 +793,33 @@
     actual: () => ({ circular, segundos: dibujada && dibujada.segundos }),
     alCargar() { if (dibujada) pintar(); }
   });
+  // Añade una parada en el sitio del recorrido que le toca.
+  function pasarPor(lat, lon, nombre) {
+    const linea = dibujada && Seguir.preparar(dibujada.coords), km = p => Seguir.ubicar(linea, p).avance;
+    let k = puntos.length - 1;
+    if (linea) { const d = km([lat, lon]), j = puntos.findIndex((p, i) => i && i < k && p.m && km([p.m.getLatLng().lat, p.m.getLatLng().lng]) > d); if (j > 0) k = j; }
+    const p = { id: 'P' + (++serie) };
+    puntos.splice(k, 0, p);
+    poner(p.id, lat, lon, nombre);
+  }
+  fuentes = Fuentes({
+    mapa, actual: () => dibujada,
+    // Qué se puede hacer con una fuente o un refugio según lo que ya hay puesto.
+    usos() {
+      if (circular) return [['Empezar y acabar aquí', (...x) => poner('A', ...x)]];
+      if (completos()) return puntos.length - 2 < MAX_PARADAS ? [['Pasar por aquí', pasarPor]] : [];
+      return [['Empezar aquí', (...x) => poner('A', ...x)], ['Acabar aquí', (...x) => poner('B', ...x)]];
+    },
+    alCargar() { if (dibujada) pintar(); }
+  });
   guia = Guia({
-    mapa, colores: COLOR, pin: pinDe,
+    mapa, fuentes, colores: COLOR, pin: pinDe,
     // La ruta que se está mirando, con lo justo para guardarla.
     actual() {
       const r = dibujada;
       if (!r) return null;
       const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: tituloRuta('Ruta'), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
-      datos.completar = async () => { await analizar(r); return { cruces: r.cruces, zonas: r.zonas }; };
+      datos.completar = async () => { await Promise.all([analizar(r), fuentes.deRuta(r).catch(() => {})]); return { cruces: r.cruces, zonas: r.zonas, servicios: r.servicios }; };
       return datos;
     },
     // Quita o devuelve al mapa lo que se estaba planificando.
@@ -807,7 +828,7 @@
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
-      paradas.ocultar(si);
+      paradas.ocultar(si); fuentes.ocultar(si);
       $('aviso-mapa').hidden = true;
     }
   });

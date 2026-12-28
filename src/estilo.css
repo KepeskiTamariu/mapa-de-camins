@@ -73,22 +73,32 @@ button:disabled { opacity: .5; cursor: wait; }
 .vistas button { padding: 0 2px; font-size: 15px; }
 .vistas button:nth-child(2), .vistas button:nth-child(3) { border-radius: 0; }
 .vistas { margin: 14px 0 4px; }
-.foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
-.zona-mapa #paradas { left: 160px; }
-.guiando #paradas { display: none; }
-.aviso-paradas { position: absolute; z-index: 900; left: 12px; bottom: 82px; margin: 0; padding: 6px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; font-size: 14px; }
+.mandos { position: absolute; z-index: 900; left: 12px; right: 60px; bottom: 30px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+.mandos > * { pointer-events: auto; }
+.mandos p { flex: 0 1 auto; margin-right: 100%; }
+.foto { box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
+.guiando #paradas, .guiando #fuentes { display: none; }
+.aviso-paradas { margin: 0; padding: 6px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; font-size: 14px; }
 .pt { display: grid; place-items: center; }
 .pt span { width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid #fff; border-radius: 6px; background: #00705c; box-shadow: 0 1px 3px #0007; }
 .pt-tren span { width: 26px; height: 26px; border-radius: 50%; background: #a3006d; }
 .pt svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sv span { width: 24px; height: 24px; border-radius: 50%; background: #0072b2; }
+.sv-1 span { background: #fff; border-color: #0072b2; }
+.sv-1 svg { stroke: #0072b2; }
+.sv-2 span { background: #5d6673; }
+.sv-3 span, .sv-4 span, .sv-5 span { border-radius: 6px; background: #7a3e00; }
+.sv-4 span, .sv-5 span { background: #fff; border-color: #7a3e00; }
+.sv-4 svg, .sv-5 svg { stroke: #7a3e00; }
 .pt-ficha ul { list-style: none; margin: 0; padding: 0; }
 .pt-ficha li { padding: 5px 0; border-top: 1px solid var(--linea); }
 .pt-usar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .pt-usar button { flex: 1 1 auto; background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 650; }
 .pt-titulo { font-weight: 650; }
-#transporte { margin-top: 10px; }
-#transporte h3 { margin: 12px 0 2px; font-size: 15px; }
-#transporte .revisar button { background: none; }
+#transporte, #servicios { margin-top: 10px; }
+#servicios summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
+#transporte h3, #servicios h3 { margin: 12px 0 2px; font-size: 15px; }
+#transporte .revisar button, #servicios .revisar button { background: none; }
 .perfil p { margin: 4px 0; }
 .p-grafico { margin: 6px 0 2px; border-radius: 6px; }
 .p-grafico svg { display: block; font: 12px system-ui, sans-serif; fill: var(--suave); }
@@ -103,7 +113,7 @@ button:disabled { opacity: .5; cursor: wait; }
 .p-leyenda { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--suave); }
 .p-leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
 .p-leyenda b { flex-basis: 100%; font-weight: 600; }
-#g-subida:empty { display: none; }
+#g-subida:empty, #g-agua:empty { display: none; }
 .barra { display: flex; height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; }
 .barra i { flex: 0 0 0; }
 .raya.discontinua { background: repeating-linear-gradient(90deg, #7a1fa2 0 7px, #0000 7px 10px); }
@@ -145,8 +155,8 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
 .yo circle { stroke: #fff; stroke-width: 3; }
 @media (max-width: 759px) {
   .guia { flex: 0 0 auto; max-height: 48dvh; padding: 10px 14px; border: 0; border-top: 1px solid var(--linea); }
-  .foto { bottom: 42px; }
-  .aviso-paradas { bottom: 94px; }
+  .mandos { bottom: 42px; right: 12px; gap: 6px; }
+  .foto { padding: 0 10px; font-size: 15px; }
   .con-ficha .foto { display: none; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   .zona-mapa { order: -1; flex: 1 1 50%; }
