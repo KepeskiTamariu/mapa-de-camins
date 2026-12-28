@@ -235,16 +235,26 @@
       const extra = `&engineMode=4&roundTripDistance=${p.radio}&roundTripStartDirection=${p.rumbo}`;
       const res = await pedirRuta([q], m, 3, signal, extra);
       if (mio !== turno) return;
+      // Si el servicio deja de responder no es que no haya rutas: se insiste una vez y, si no, se dice.
+      if (!res.ruta && !/^sin-/.test(res.fallo.tipo || '')) {
+        fallo = res.fallo;
+        if (++seguidos === 2) { faltan = true; break; }
+        await dormir(5000);
+        if (mio !== turno) return;
+        continue;
+      }
       if (res.ruta) { Object.assign(res.ruta, { nivel: 3, extra, clase: `v${p.rumbo}-${p.radio}` }); seguidos = 0; }
-      else { fallo = res.fallo; faltan = true; if (fallo.tipo === 'sin-camino' || ++seguidos === 3) { hechas.push({ ...p, ruta: null }); break; } }
+      else { fallo = res.fallo; if (fallo.tipo === 'sin-camino' && !candidatas.length && hechas.length === 3) break; }
       hechas.push({ ...p, ruta: res.ruta || null });
       candidatas = hechas.map(h => h.ruta).filter(Boolean);
       if (seleccion()) pintar();
       else estado(`Buscando rutas circulares… (${hechas.length} probadas)`);
+      await dormir(700); // sin apretar a un servicio gratuito
+      if (mio !== turno) return;
     }
     calculando = false;
     if (seleccion()) return pintar();
-    estado(candidatas.length || !fallo ? 'No he encontrado ninguna ruta circular de esa medida desde aquí sin repetir mucho camino. Prueba con otra medida o mueve la salida.' : fallo.texto, true);
+    estado(!faltan && (candidatas.length || !fallo) ? 'No he encontrado ninguna ruta circular de esa medida desde aquí sin repetir mucho camino. Prueba con otra medida o mueve la salida.' : fallo.texto, true);
     $('reintentar').hidden = !fallo;
   }
 
@@ -254,6 +264,7 @@
     const { rutas, exactas } = Vuelta.elegir(hechas, objetivo, modo);
     return rutas.length ? { exactas, rutas: rutas.map(ruta => ({ clase: ruta.clase, ruta, nombre: `${Vuelta.dificultad(ruta, modo).nombre}, hacia el ${Vuelta.direccion(ruta)}` })) } : null;
   }
+  const CORTE = 'El servicio de rutas ha dejado de responder antes de acabar. Puede haber más rutas: espera un minuto y vuelve a probar.';
   const medidaTexto = () => objetivo.tipo === 'tiempo' ? Ruta.tiempoTexto(objetivo.valor * 3600) : objetivo.valor + ' km';
 
   const rodeo = () => +$('rodeo').value / 100;
@@ -271,9 +282,9 @@
     if (lluvia) rutas.push({ clase: 'lluvia', ruta: lluvia });
     const actual = rutas.find(x => x.clase === elegida) || rutas[circular ? 0 : rutas.length - 1];
     const ruta = actual.ruta;
-    if (circular) estado(calculando ? `Buscando más rutas circulares… (${hechas.length} probadas)` : '');
+    if (circular) estado(calculando ? `Buscando más rutas circulares… (${hechas.length} probadas)` : faltan ? CORTE : '', !calculando && faltan);
     else estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
-    $('reintentar').hidden = circular || calculando || !faltan;
+    $('reintentar').hidden = calculando || !faltan;
     $('otras-vueltas').hidden = !circular || calculando;
 
     // Mientras llegan vueltas nuevas y no se ha escogido ninguna, el mapa las sigue encuadrando.
@@ -330,8 +341,8 @@
     let nota = '';
     if (circular) {
       const hay = new Set(rutas.map(x => Vuelta.dificultad(x.ruta, modo).nivel)), faltas = Vuelta.NOMBRES.filter((_, i) => !hay.has(i)).map(x => x.toLowerCase());
-      if (!sel.exactas) nota = `No he encontrado ninguna que se ajuste bien a ${medidaTexto()}. Estas son las más cercanas.`;
-      if (!calculando && faltas.length) nota += ` No he encontrado ninguna ${faltas.join(' ni ')} en las que he probado desde aquí.`;
+      if (!sel.exactas) nota = `${calculando || faltan ? 'De momento no hay' : 'No he encontrado'} ninguna que se ajuste bien a ${medidaTexto()}. Estas son las más cercanas.`;
+      if (!calculando && !faltan && faltas.length) nota += ` No he encontrado ninguna ${faltas.join(' ni ')} en las que he probado desde aquí.`;
       if (!calculando) nota += ' La dificultad sale de la subida y del terreno, no de lo larga que es.';
       nota = nota.trim();
     } else if (!calculando) {

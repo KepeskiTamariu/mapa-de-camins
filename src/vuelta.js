@@ -149,7 +149,11 @@ const Vuelta = (Ruta => {
       if (suyas.length >= 3 || suyas.some(h => h.ruta && cabe(h.ruta, objetivo))) continue;
       const con = suyas.filter(h => h.ruta).sort((a, b) => error(a.ruta, objetivo) - error(b.ruta, objetivo))[0];
       if (!con) { pendientes.push({ rumbo, radio: ultima.radio * 0.7, orden: 3 }); continue; }
-      const base = con.radio * Math.max(0.35, Math.min(2.5, meta(objetivo) / medida(con.ruta, objetivo)));
+      // En sitios con riscos, un poco más de radio puede doblar la vuelta: si ya hay una corta y una larga, se prueba en medio.
+      const lado = f => suyas.filter(h => h.ruta && f(medida(h.ruta, objetivo) - meta(objetivo))).sort((a, b) => error(a.ruta, objetivo) - error(b.ruta, objetivo))[0];
+      const corta = lado(d => d < 0), larga = lado(d => d >= 0);
+      const base = corta && larga ? Math.sqrt(corta.radio * larga.radio)
+        : con.radio * Math.max(0.35, Math.min(2.5, meta(objetivo) / medida(con.ruta, objetivo)));
       const probado = suyas.some(h => Math.abs(h.radio / base - 1) < 0.04);
       pendientes.push({ rumbo, radio: probado ? base * (suyas.length % 2 ? 0.85 : 1.15) : base,
         orden: error(con.ruta, objetivo) + (niveles.includes(dificultad(con.ruta, modo).nivel) ? 1 : 0) + suyas.length * 0.3 });
