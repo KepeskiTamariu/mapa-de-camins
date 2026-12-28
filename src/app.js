@@ -35,8 +35,10 @@
   let capa = L.layerGroup().addTo(mapa);
   const idPerfil = {}, subida = {};
   let modo = 'pie', candidatas = [], elegida = 'sin', calculando = false, faltan = false, encuadrar = true;
+  let abierta = null; // ruta guardada o recibida por enlace que se está mirando: { envio, titulo, ruta, origen, cambiada }
   let turno = 0, control = null, espera = null, ultimaBusqueda = 0;
 
+  const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const dormir = ms => new Promise(r => setTimeout(r, ms));
 
   const icono = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`; return t.content.firstChild; };
@@ -113,6 +115,11 @@
     const p = buscarPunto(id);
     if (!p) return;
     if (!CATALUNYA.contains([lat, lon])) return estado('Ese punto queda fuera de Cataluña.', true);
+    colocar(p, lat, lon, nombre);
+    activar(siguiente());
+    pedir();
+  }
+  function colocar(p, lat, lon, nombre) {
     if (p.m) p.m.setLatLng([lat, lon]);
     else {
       const m = p.m = L.marker([lat, lon], { draggable: true, autoPan: true, keyboard: false, title: 'Arrástralo para moverlo', icon: dibujoPin(p) }).addTo(mapa);
@@ -125,8 +132,6 @@
     }
     p.ultima = p.m.getLatLng();
     p.texto = nombre || 'Punto en el mapa';
-    activar(siguiente());
-    pedir();
   }
 
   function estado(texto, error) {
@@ -138,11 +143,9 @@
   function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); foco = null; $('resultado').hidden = true; }
 
   function pedir() {
-    clearTimeout(espera);
-    turno++;
-    if (control) control.abort();
-    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; hechas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
-    limpiarRuta();
+    abierta = null;
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    reiniciar();
     if (!completos()) {
       subirPerfil(modo).catch(() => {});
       return estado('');
@@ -151,6 +154,17 @@
     if (circular) { subirPerfil(modo).catch(() => {}); return estado(''); }
     estado('Calculando la primera ruta… puede tardar medio minuto.');
     espera = setTimeout(calcular, 500);
+  }
+
+  function reiniciar() {
+    clearTimeout(espera);
+    turno++;
+    if (control) control.abort();
+    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; hechas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
+    limpiarRuta();
+    $('bloque-rodeo').hidden = circular || !!abierta;
+    for (const id of ['t-copiar', 't-enlace']) decir(id, '');
+    $('enlace-a-mano').hidden = true;
   }
 
   // Las reglas se envían una vez y se recuerda su número en el navegador (nunca ubicaciones).
@@ -244,7 +258,7 @@
         if (mio !== turno) return;
         continue;
       }
-      if (res.ruta) { Object.assign(res.ruta, { nivel: 3, extra, clase: `v${p.rumbo}-${p.radio}` }); seguidos = 0; }
+      if (res.ruta) { Object.assign(res.ruta, { nivel: 3, extra, vuelta: p, clase: `v${p.rumbo}-${p.radio}` }); seguidos = 0; }
       else { fallo = res.fallo; if (fallo.tipo === 'sin-camino' && !candidatas.length && hechas.length === 3) break; }
       hechas.push({ ...p, ruta: res.ruta || null });
       candidatas = hechas.map(h => h.ruta).filter(Boolean);
@@ -261,6 +275,7 @@
 
   // Lo que se enseña: { rutas: [{ clase, ruta, nombre }], fuera, rapida }, o null si no hay nada.
   function seleccion() {
+    if (abierta) return abierta.ruta && !abierta.ruta.prohibida ? { exactas: true, rutas: [{ clase: 'abierta', ruta: abierta.ruta, nombre: titulo() }] } : null;
     if (!circular) return Ruta.elegir(candidatas, rodeo(), modo);
     const { rutas, exactas } = Vuelta.elegir(hechas, objetivo, modo);
     return rutas.length ? { exactas, rutas: rutas.map(ruta => ({ clase: ruta.clase, ruta, nombre: `${Vuelta.dificultad(ruta, modo).nombre}, hacia el ${Vuelta.direccion(ruta)}` })) } : null;
@@ -283,10 +298,12 @@
     if (lluvia) rutas.push({ clase: 'lluvia', ruta: lluvia });
     const actual = rutas.find(x => x.clase === elegida) || rutas[circular ? 0 : rutas.length - 1];
     const ruta = actual.ruta;
-    if (circular) estado(calculando ? `Buscando más rutas circulares… (${hechas.length} probadas)` : faltan ? CORTE : '', !calculando && faltan);
+    if (abierta) estado('');
+    else if (circular) estado(calculando ? `Buscando más rutas circulares… (${hechas.length} probadas)` : faltan ? CORTE : '', !calculando && faltan);
     else estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
     $('reintentar').hidden = calculando || !faltan;
-    $('otras-vueltas').hidden = !circular || calculando;
+    $('otras-vueltas').hidden = !circular || calculando || !!abierta;
+    $('otras-opciones').hidden = circular || !abierta;
 
     // Mientras llegan vueltas nuevas y no se ha escogido ninguna, el mapa las sigue encuadrando.
     if (circular && elegida === 'sin' && ruta !== dibujada) encuadrar = true;
@@ -345,7 +362,8 @@
     if (conFoco) { const e = $('opciones').querySelector(`[data-clase="${conFoco}"]`); if (e) e.focus(); }
 
     let nota = '';
-    if (circular) {
+    if (abierta) nota = abierta.cambiada ? `El mapa ha cambiado desde que se creó esta ruta (medía ${dist(abierta.envio.metros)}): puede no ser exactamente la misma.` : abierta.origen === 'enlace' ? 'Ruta recibida por enlace.' : 'Ruta guardada en este aparato.';
+    else if (circular) {
       const hay = new Set(rutas.map(x => Vuelta.dificultad(x.ruta, modo).nivel)), faltas = Vuelta.NOMBRES.filter((_, i) => !hay.has(i)).map(x => x.toLowerCase());
       if (!sel.exactas) nota = `${calculando || faltan ? 'De momento no hay' : 'No he encontrado'} ninguna que se ajuste bien a ${medidaTexto()}. Estas son las más cercanas.`;
       if (!calculando && !faltan && faltas.length) nota += ` No he encontrado ninguna ${faltas.join(' ni ')} en las que he probado desde aquí.`;
@@ -424,8 +442,8 @@
   function analizar(ruta) {
     ruta.analisis ??= (async () => {
       const [a, b] = await Promise.allSettled([Promise.all(Riesgos.teselas(ruta.coords).map(tesela)).then(x => Riesgos.cruces(ruta, x.flat())), inundables(ruta)]);
-      ruta.cruces = a.status === 'fulfilled' ? a.value : null;
-      ruta.zonas = b.status === 'fulfilled' ? b.value : null;
+      ruta.cruces = a.status === 'fulfilled' ? a.value : ruta.cruces || null; // en una guardada puede haber lo de antes
+      ruta.zonas = b.status === 'fulfilled' ? b.value : ruta.zonas || null;
       if (!ruta.cruces || !ruta.zonas) ruta.analisis = null; // se vuelve a intentar al escogerla de nuevo
       ruta.analizada = true;
     })();
@@ -450,7 +468,7 @@
       const res = await pedirRuta(sitios, m, base.nivel, control.signal, (base.extra || '') + '&profile:lluvia=1&nogos=' + evitar.map(x => `${x.p[1].toFixed(5)},${x.p[0].toFixed(5)},${x.radio},${x.peso}`).join('%7C'));
       if (mio !== turno) return;
       if (!res.ruta) { fallo = true; break; }
-      ultima = res.ruta; ultima.nivel = base.nivel;
+      ultima = res.ruta; ultima.nivel = base.nivel; ultima.guiada = true;
       await analizar(ultima);
       if (mio !== turno) return;
       if (!ultima.cruces) { fallo = true; break; }
@@ -478,13 +496,96 @@
     return s && Sol.aviso(s, ruta.segundos, ...ruta.coords[ruta.coords.length - 1]);
   }
 
-  const colocadas = () => puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], letra: letraDe(p), nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
+  const colocadas = () => puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: p.texto === 'Punto en el mapa' ? '' : p.texto, letra: letraDe(p), nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
   function tituloRuta(sinNombre) {
     const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
     return (circular ? `Ruta circular${a ? ' desde ' + a : ''}` : a && b ? `${a} - ${b}` : sinNombre) + (modo === 'bici' ? ' en bici' : ' a pie');
   }
 
-  function descargar() {
+  // El nombre que le haya puesto al guardarla, el que traía o el que sale de los puntos.
+  const titulo = (sinNombre = 'Ruta') => dibujada && guia && guia.titulo(Seguir.clave(dibujada.coords, modo)) || (abierta ? abierta.titulo : '') || tituloRuta(sinNombre);
+  const decir = (id, texto, mal) => { $(id).textContent = texto; $(id).classList.toggle('error', !!mal); };
+
+  // ---------- Enlaces ----------
+  function direccionEnlace() {
+    const r = dibujada, puntosE = puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: p.texto === 'Punto en el mapa' ? '' : p.texto || '' }; });
+    const forma = r.guiada || circular && !r.vuelta ? { forma: 'guia' } : circular ? { forma: 'vuelta', ...r.vuelta } : { forma: 'puntos' };
+    return location.href.split(/[?#]/)[0] + '#' + Enlace.crear({ modo, titulo: titulo(), nivel: r.nivel ?? 3, ...forma, metros: r.distancia, puntos: puntosE, guia: Enlace.guia(r.coords) });
+  }
+  async function copiarEnlace() {
+    const url = direccionEnlace();
+    try { await navigator.clipboard.writeText(url); decir('t-copiar', 'Enlace copiado. Pégalo donde quieras.'); }
+    catch { decir('t-copiar', 'No he podido copiarlo. Cópialo tú de aquí:', true); $('enlace-a-mano').value = url; $('enlace-a-mano').hidden = false; $('enlace-a-mano').select(); }
+  }
+  async function enviarEnlace() {
+    const r = dibujada;
+    try { await navigator.share({ title: titulo(), text: `${titulo()}: ${Ruta.distanciaTexto(r.distancia)} y ${Math.round(r.subida)} m de subida.`, url: direccionEnlace() }); }
+    catch (e) { if (e.name !== 'AbortError') copiarEnlace(); }
+  }
+
+  // Enseña una ruta concreta, guardada o recibida, con todo su detalle. Con "ruta" no hay que calcular nada.
+  let pendiente = null;
+  function abrir(nueva) {
+    if (guia.activa()) { pendiente = nueva; return; } // mientras se sigue otra ruta, espera a que salga
+    abierta = nueva;
+    const { envio } = nueva;
+    ponerModo(envio.modo);
+    for (const p of [...puntos, ...guardados]) if (p.m) p.m.remove();
+    ponerTipo(envio.puntos.length === 1);
+    guardados = [];
+    puntos = envio.puntos.map((x, i, l) => ({ id: !i ? 'A' : i === l.length - 1 ? 'B' : 'P' + (++serie) }));
+    puntos.forEach((p, i) => colocar(p, ...envio.puntos[i].p, envio.puntos[i].texto));
+    activar(null);
+    reiniciar();
+    if (nueva.ruta) { candidatas = [nueva.ruta]; pintar(); } else calcularAbierta();
+  }
+  async function calcularAbierta() {
+    const mio = turno, una = abierta, { envio } = una, sitio = p => L.latLng(p[0], p[1]), extremos = envio.puntos.map(x => sitio(x.p));
+    control = new AbortController();
+    calculando = true;
+    estado('Abriendo la ruta… puede tardar medio minuto.');
+    const pide = async (sitios, extra = '') => { const res = await pedirRuta(sitios, modo, envio.nivel, control.signal, extra); if (res.ruta) Object.assign(res.ruta, { nivel: envio.nivel, extra }); return res; };
+    const seCorta = res => !res.ruta && !/^sin-/.test(res.fallo.tipo || '');
+    let res = {}, fallo = null;
+    if (envio.forma !== 'guia') {
+      res = await pide(extremos, envio.forma === 'vuelta' ? `&engineMode=4&roundTripDistance=${envio.radio}&roundTripStartDirection=${envio.rumbo}` : '');
+      if (mio !== turno) return;
+      if (res.ruta && envio.forma === 'vuelta') res.ruta.vuelta = { radio: envio.radio, rumbo: envio.rumbo };
+      if (seCorta(res)) fallo = res.fallo;
+    }
+    // Si el mapa ha cambiado puede salir otra: entonces se rehace obligando a pasar por los puntos de guía.
+    if (!fallo && !(res.ruta && Enlace.misma(res.ruta, envio))) {
+      const otra = await pide([extremos[0], ...envio.guia.slice(1, -1).map(sitio), extremos[extremos.length - 1]]);
+      if (mio !== turno) return;
+      if (otra.ruta) { otra.ruta.guiada = true; una.cambiada = !Enlace.misma(otra.ruta, envio); res = otra; }
+      else if (res.ruta) una.cambiada = true;
+      else fallo = otra.fallo;
+    }
+    calculando = false;
+    if (fallo) { estado('No he podido abrir la ruta. ' + fallo.texto, true); $('reintentar').hidden = false; return; }
+    una.ruta = res.ruta;
+    candidatas = [res.ruta];
+    pintar();
+  }
+  // Devuelve si había un enlace de ruta en el texto.
+  function abrirEnlace(texto, avisar) {
+    const envio = Enlace.leer(texto);
+    if (!envio) return false;
+    if (envio.error) avisar(envio.error); else abrir({ envio, titulo: envio.titulo, origen: 'enlace' });
+    return true;
+  }
+  const abrirDireccion = () => abrirEnlace(location.hash, t => estado(t, true));
+
+  function verGuardada(r) {
+    const envio = { modo: r.modo, titulo: r.titulo, nivel: 3, forma: 'guia', metros: r.distancia, puntos: r.puntos.map(x => ({ p: x.p, texto: x.texto || '' })), guia: Enlace.guia(r.coords) };
+    // Las guardadas antes de poder volver a verlas no traen el detalle: se calculan otra vez.
+    const { coords, alturas, tramos, distancia, subida, segundos, perfil, cruces, zonas, servicios } = r;
+    const ruta = r.detalle && { coords, alturas, tramos, distancia, subida, segundos, perfil, ...r.detalle, cruces, zonas, servicios, analizada: !!(cruces && zonas) };
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    abrir({ envio, titulo: r.titulo, origen: 'guardada', ruta });
+  }
+
+  async function descargar() {
     const ruta = dibujada;
     if (!ruta) return;
     const marcas = colocadas();
@@ -493,9 +594,13 @@
       for (const x of ruta.cruces.rapidas) marcas.push({ p: x.p, nombre: 'Posible cruce de carretera rápida' + (x.nombre ? ': ' + x.nombre : '') });
     }
     if (ruta.servicios) for (const x of [...ruta.servicios.agua, ...ruta.servicios.refugios]) marcas.push({ p: [x.punto[1], x.punto[2]], nombre: `${Servicios.nombre(x.punto)} (${Servicios.CLASES[x.punto[0]].detalle.split('.')[0].toLowerCase()})` });
-    const titulo = tituloRuta('Mapa de camins');
-    const url = URL.createObjectURL(new Blob([Ruta.gpx(ruta, titulo, marcas)], { type: 'application/gpx+xml' }));
-    const e = Object.assign(document.createElement('a'), { href: url, download: titulo.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx' });
+    const nombre = titulo('Mapa de camins'), archivo = (nombre.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'ruta') + '.gpx';
+    const contenido = new File([Ruta.gpx(ruta, nombre, marcas, modo)], archivo, { type: 'application/gpx+xml' });
+    // En el iPhone el archivo se ofrece directamente a las demás aplicaciones, o para guardarlo en Archivos.
+    if (esIphone && navigator.canShare && navigator.canShare({ files: [contenido] }))
+      try { return await navigator.share({ files: [contenido] }); } catch (e) { if (e.name === 'AbortError') return; }
+    const url = URL.createObjectURL(contenido);
+    const e = Object.assign(document.createElement('a'), { href: url, download: archivo });
     document.body.append(e); e.click(); e.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
@@ -585,6 +690,7 @@
       { 10: 'Se inunda con frecuencia (de media, cada 10 años).', 100: 'Se inunda alguna vez (de media, cada 100 años).', 500: 'Se inunda rara vez (de media, cada 500 años).' }[x.q], x, 'agua')));
     $('t-rapidas').textContent = !listo ? espera : !c ? mal : c.rapidas.length ? '' : 'No consta ninguno en el mapa.';
     $('l-rapidas').replaceChildren(...(c ? c.rapidas : []).map(x => filaLista(`${enKm(x.km)} · ${x.nombre || 'Carretera'}`, 'Posible cruce a nivel. Míralo en la foto.', sitioEn(x), 'carretera')));
+    $('lluvia').hidden = circular && !ruta.extra; // sin saber cómo se pidió la vuelta no se le puede buscar alternativa
     $('lluvia').disabled = buscandoLluvia || calculando;
     $('t-lluvia').textContent = textoLluvia;
   }
@@ -705,15 +811,18 @@
   }
 
   mapa.on('click', e => { if (activo && !guia.activa()) poner(activo, e.latlng.lat, e.latlng.lng); });
-  $('reintentar').addEventListener('click', () => circular ? calcularVueltas() : pedir());
+  $('reintentar').addEventListener('click', () => abierta ? abrir({ ...abierta, ruta: null, cambiada: false }) : circular ? calcularVueltas() : pedir());
   $('rodeo').addEventListener('input', () => { textoRodeo(); if (candidatas.length) pintar(); });
   for (const m of ['pie', 'bici']) $('modo-' + m).addEventListener('click', () => {
     if (modo === m) return;
+    ponerModo(m);
+    pedir();
+  });
+  function ponerModo(m) {
     modo = m;
     for (const x of ['pie', 'bici']) $('modo-' + x).setAttribute('aria-pressed', String(x === m));
     textoCuanto();
-    pedir();
-  });
+  }
   $('intercambiar').addEventListener('click', () => {
     // Da la vuelta al recorrido entero, paradas incluidas.
     const datos = puntos.map(p => ({ m: p.m, texto: p.texto })).reverse();
@@ -764,12 +873,27 @@
       for (const p of puntos) if (p.m) p.m.addTo(mapa);
       guardados = [];
     }
+    ponerTipo(si);
+    activar(siguiente());
+    pedir();
+  });
+  function ponerTipo(si) {
+    circular = si;
     $('tipo-ida').setAttribute('aria-pressed', String(!si));
     $('tipo-vuelta').setAttribute('aria-pressed', String(si));
     $('medida').hidden = !si;
-    $('bloque-rodeo').hidden = si;
-    activar(siguiente());
-    pedir();
+  }
+  $('otras-opciones').addEventListener('click', pedir);
+  $('enviar').hidden = !navigator.share;
+  $('enviar').addEventListener('click', enviarEnlace);
+  $('copiar').addEventListener('click', copiarEnlace);
+  $('f-enlace').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = $('enlace').value.trim();
+    if (!t) return;
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if (!abrirEnlace(t, x => decir('t-enlace', x, true))) return decir('t-enlace', 'Ahí no veo ningún enlace de ruta. Cópialo entero, desde https hasta el final.', true);
+    if (abierta && !abierta.ruta) { $('enlace').value = ''; $('guardadas').open = false; }
   });
   $('buscar-vueltas').addEventListener('click', () => calcularVueltas());
   $('otras-vueltas').addEventListener('click', () => calcularVueltas(true));
@@ -813,12 +937,15 @@
     alCargar() { if (dibujada) pintar(); }
   });
   guia = Guia({
+    ver: verGuardada, repintar() { if (dibujada && !guia.activa()) pintar(); }, hayEnlace: () => { const e = Enlace.leer(location.hash); return !!e && !e.error; },
     mapa, fuentes, colores: COLOR, pin: pinDe,
     // La ruta que se está mirando, con lo justo para guardarla.
     actual() {
       const r = dibujada;
       if (!r) return null;
-      const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: tituloRuta('Ruta'), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
+      const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: titulo(), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
+      const { metros, trechos, partes, confianza, desmontar, tunel, carretera, nivel, extra, vuelta, guiada } = r;
+      datos.detalle = { metros, trechos, partes, confianza, desmontar, tunel, carretera, nivel, extra, vuelta, guiada };
       datos.completar = async () => { await Promise.all([analizar(r), fuentes.deRuta(r).catch(() => {})]); return { cruces: r.cruces, zonas: r.zonas, servicios: r.servicios }; };
       return datos;
     },
@@ -830,10 +957,12 @@
       if (vista === 'agua') poner(capaAgua);
       paradas.ocultar(si); fuentes.ocultar(si);
       $('aviso-mapa').hidden = true;
+      if (!si && pendiente) { const x = pendiente; pendiente = null; setTimeout(() => abrir(x)); }
     }
   });
   textoRodeo();
   textoCuanto();
   activar('A');
-  subirPerfil(modo).catch(() => {});
+  addEventListener('hashchange', abrirDireccion);
+  if (!abrirDireccion()) subirPerfil(modo).catch(() => {});
 })();

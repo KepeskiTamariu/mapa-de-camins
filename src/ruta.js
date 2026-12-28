@@ -284,13 +284,13 @@ const Ruta = (() => {
   }
 
   // marcas: [{ p: [lat, lon], nombre }]
-  function gpx(ruta, titulo, marcas = []) {
+  function gpx(ruta, titulo, marcas = [], modo = 'pie') {
     const x = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
     const pt = (tag, p, dentro) => `<${tag} lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${dentro}</${tag}>`;
     return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Mapa de camins" xmlns="http://www.topografix.com/GPX/1/1">\n'
       + `<metadata><name>${x(titulo)}</name><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>\n`
       + marcas.map(m => pt('wpt', m.p, `<name>${x(m.nombre)}</name>`)).join('\n')
-      + `\n<trk><name>${x(titulo)}</name><trkseg>\n`
+      + `\n<trk><name>${x(titulo)}</name><type>${modo === 'bici' ? 'cycling' : 'hiking'}</type><trkseg>\n`
       + ruta.coords.map((p, i) => pt('trkpt', p, ruta.alturas[i] == null ? '' : `<ele>${ruta.alturas[i]}</ele>`)).join('\n')
       + '\n</trkseg></trk></gpx>\n';
   }

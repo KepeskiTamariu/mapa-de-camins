@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://geoserveis.icgc.cat https://gis.miteco.gob.es; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://geoserveis.icgc.cat https://gis.miteco.gob.es https://brouter.de https://nominatim.openstreetmap.org">
 <title>Mapa de camins</title>
+<meta name="description" content="Rutas a pie y en bici por Cataluña con la mínima carretera posible.">
+<meta property="og:title" content="Mapa de camins">
+<meta property="og:description" content="Rutas a pie y en bici por Cataluña con la mínima carretera posible.">
+<meta property="og:image" content="https://kepeskitamariu.github.io/mapa-de-camins/icono-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" href="icono-192.png">
@@ -19,9 +23,15 @@
   <details id="instalar" class="caja" hidden><summary>Usar las rutas sin cobertura en el iPhone</summary>
     <p>Primero hay que poner esta web en la pantalla de inicio, una sola vez:</p>
     <ol><li>Pulsa Compartir en Safari (el cuadrado con una flecha hacia arriba; puede estar dentro del botón de los tres puntos).</li><li>Baja y elige "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, y busca y guarda allí tus rutas.</li></ol>
-    <p class="nota">Lo que se guarda desde el icono no aparece en Safari, ni al revés.</p>
+    <p class="nota">Lo que se guarda desde el icono no aparece en Safari, ni al revés. Para pasar una ruta de aquí al icono, pulsa "Copiar enlace" en la ruta y pégalo allí, en "Mis rutas".</p>
   </details>
-  <details id="guardadas" class="caja" hidden><summary id="t-guardadas"></summary><ul id="l-guardadas" class="guardadas"></ul></details>
+  <details id="guardadas" class="caja"><summary id="t-guardadas">Mis rutas</summary>
+    <p id="sin-guardadas" class="nota">Aquí aparecerán las rutas que guardes.</p>
+    <ul id="l-guardadas" class="guardadas"></ul>
+    <form id="f-enlace" class="pegar"><label for="enlace">¿Te han enviado una ruta? Pega aquí el enlace</label>
+      <input id="enlace" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Abrir</button>
+      <p id="t-enlace" class="nota" role="status"></p></form>
+  </details>
   <div class="modos tipos" role="group" aria-label="Qué tipo de ruta">
     <button id="tipo-ida" type="button" aria-pressed="true">De A a B</button>
     <button id="tipo-vuelta" type="button" aria-pressed="false">Ruta circular</button>
@@ -64,6 +74,7 @@
     <ul id="avisos" class="avisos"></ul>
     <div id="opciones" class="opciones"></div>
     <p id="nota-opciones" class="nota"></p>
+    <button id="otras-opciones" class="ancho" type="button" hidden>Buscar otras opciones entre estos puntos</button>
     <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
     <details id="transporte" class="caja"><summary>Llegar y volver en transporte público</summary><div id="pt-lista"></div></details>
@@ -75,11 +86,22 @@
       <p id="p-lectura" class="nota p-lectura"></p>
       <p id="p-leyenda" class="p-leyenda"></p>
     </section>
-    <button id="guardar" class="principal" type="button">Guardar para usar sin cobertura</button>
+    <button id="guardar-solo" class="principal" type="button">Guardar en mis rutas</button>
     <button id="seguir-actual" class="principal" type="button" hidden>Seguir esta ruta</button>
+    <button id="guardar" class="ancho" type="button">Guardar para usar sin cobertura</button>
     <p id="g-progreso" class="nota" role="status"></p>
     <button id="cancelar-guardar" class="ancho" type="button" hidden>Cancelar</button>
-    <button id="gpx" class="ancho" type="button">Descargar GPX para OsmAnd</button>
+    <h2>Enviar o descargar</h2>
+    <div class="enviar"><button id="enviar" class="ancho" type="button" hidden>Enviar a alguien</button><button id="copiar" class="ancho" type="button">Copiar enlace</button></div>
+    <p id="t-copiar" class="nota" role="status"></p>
+    <input id="enlace-a-mano" type="text" readonly hidden aria-label="Enlace de la ruta">
+    <p class="nota">Quien abra el enlace verá esta misma ruta, también el punto de salida.</p>
+    <button id="gpx" class="ancho" type="button">Descargar para el GPS o el reloj</button>
+    <details><summary>Cómo pasarla al reloj o a otra aplicación</summary>
+      <p class="nota">Es un archivo GPX, el formato que leen casi todos los relojes, GPS y aplicaciones de mapas, como OsmAnd.</p>
+      <p class="nota">En el móvil, abre el archivo y elige la aplicación de tu reloj. Allí guárdala y envíala al reloj.</p>
+      <p class="nota">Con Garmin, si el móvil no la abre, entra en la web de Garmin Connect, en Entrenamiento, Trayectos, Importar.</p>
+    </details>
     <div class="modos vistas" role="group" aria-label="Qué colores ver en el mapa">
       <button id="vista-carretera" type="button" aria-pressed="true">Carretera</button>
       <button id="vista-confianza" type="button" aria-pressed="false">Confianza</button>
@@ -137,7 +159,7 @@
   </section>
   <div class="pie">
     <p>Versión de prueba. Los tiempos son aproximados y sin pausas. Los avisos dependen de lo que hay en los mapas: puede faltar alguno.</p>
-    <p>Las rutas que guardas y tu posición se quedan en este aparato. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
+    <p>Las rutas que guardas y tu posición se quedan en este aparato. Solo sale de aquí una ruta si tú envías su enlace o su archivo. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
   </div>
 </main>
 <section id="guia" class="guia" aria-label="Seguir la ruta" hidden>
@@ -164,6 +186,7 @@
 <script>/*SEGUIR*/</script>
 <script>/*TRANSPORTE*/</script>
 <script>/*PARADAS*/</script>
+<script>/*ENLACE*/</script>
 <script>/*SERVICIOS*/</script>
 <script>/*FUENTES*/</script>
 <script>/*GUIA*/</script>

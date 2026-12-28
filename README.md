@@ -6,6 +6,7 @@ Web para planificar rutas a pie y en bici por Cataluña con la mínima carretera
 - Cada ruta enseña su perfil de desnivel, el tiempo y el firme de cada tramo y una dificultad orientativa (`src/perfil.js`, `src/grafico.js`).
 - Enseña paradas de bus y estaciones de tren, deja empezar o acabar en ellas y dice cómo llegar y volver ese día (`src/paradas.js`, `src/transporte.js`). Los horarios se rehacen solos dos veces por semana (`transporte/`, `.github/workflows/horarios.yml`).
 - Enseña fuentes y refugios en el mapa, dice cuáles quedan en el camino y el tramo más largo sin agua potable que conste (`src/servicios.js`, `src/fuentes.js`). Los datos se rehacen solos una vez al mes a partir de OpenStreetMap (`fuentes/`, `.github/workflows/fuentes.yml`).
+- Se pueden guardar rutas con nombre, enviarlas con un enlace y descargarlas en GPX (`src/enlace.js`). El recorrido va en el propio enlace, detrás de "#": no se guarda en ningún servidor.
 - Las rutas son orientativas: compruébalas antes de salir.
 - `node construir.js` genera `index.html` a partir de `src/`. Pruebas: `node --test test/ruta.test.js`.
 

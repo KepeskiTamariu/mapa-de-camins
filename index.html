@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://geoserveis.icgc.cat https://gis.miteco.gob.es; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://geoserveis.icgc.cat https://gis.miteco.gob.es https://brouter.de https://nominatim.openstreetmap.org">
 <title>Mapa de camins</title>
+<meta name="description" content="Rutas a pie y en bici por Cataluña con la mínima carretera posible.">
+<meta property="og:title" content="Mapa de camins">
+<meta property="og:description" content="Rutas a pie y en bici por Cataluña con la mínima carretera posible.">
+<meta property="og:image" content="https://kepeskitamariu.github.io/mapa-de-camins/icono-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" href="icono-192.png">
@@ -827,6 +831,16 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
 .flecha svg { display: block; width: 18px; height: 18px; fill: #fff; stroke: #1b232c; stroke-width: 1.5; stroke-linejoin: round; }
 .yo svg { display: block; width: 34px; height: 34px; fill: #0b6bff; }
 .yo circle { stroke: #fff; stroke-width: 3; }
+#g-progreso + button { margin-top: 0; }
+.g-mas { display: flex; flex-wrap: wrap; gap: 0 6px; margin-left: -5px; }
+.g-mas button { padding: 0 5px; font-size: 15px; }
+.pegar { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 10px 0; border-top: 1px solid var(--linea); }
+.pegar label, .pegar p { grid-column: 1 / -1; margin: 0; font-size: 14px; }
+.pegar input, .nombre input, #enlace-a-mano { width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid #a9b3bd; border-radius: 8px; background: #fff; }
+#t-enlace.error, #t-copiar.error { color: var(--rojo); }
+.nombre { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.enviar { display: flex; gap: 8px; }
+.guardadas strong { overflow-wrap: anywhere; }
 @media (max-width: 759px) {
   .guia { flex: 0 0 auto; max-height: 48dvh; padding: 10px 14px; border: 0; border-top: 1px solid var(--linea); }
   .mandos { bottom: 42px; right: 12px; gap: 6px; }
@@ -848,9 +862,15 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   <details id="instalar" class="caja" hidden><summary>Usar las rutas sin cobertura en el iPhone</summary>
     <p>Primero hay que poner esta web en la pantalla de inicio, una sola vez:</p>
     <ol><li>Pulsa Compartir en Safari (el cuadrado con una flecha hacia arriba; puede estar dentro del botón de los tres puntos).</li><li>Baja y elige "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, y busca y guarda allí tus rutas.</li></ol>
-    <p class="nota">Lo que se guarda desde el icono no aparece en Safari, ni al revés.</p>
+    <p class="nota">Lo que se guarda desde el icono no aparece en Safari, ni al revés. Para pasar una ruta de aquí al icono, pulsa "Copiar enlace" en la ruta y pégalo allí, en "Mis rutas".</p>
   </details>
-  <details id="guardadas" class="caja" hidden><summary id="t-guardadas"></summary><ul id="l-guardadas" class="guardadas"></ul></details>
+  <details id="guardadas" class="caja"><summary id="t-guardadas">Mis rutas</summary>
+    <p id="sin-guardadas" class="nota">Aquí aparecerán las rutas que guardes.</p>
+    <ul id="l-guardadas" class="guardadas"></ul>
+    <form id="f-enlace" class="pegar"><label for="enlace">¿Te han enviado una ruta? Pega aquí el enlace</label>
+      <input id="enlace" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Abrir</button>
+      <p id="t-enlace" class="nota" role="status"></p></form>
+  </details>
   <div class="modos tipos" role="group" aria-label="Qué tipo de ruta">
     <button id="tipo-ida" type="button" aria-pressed="true">De A a B</button>
     <button id="tipo-vuelta" type="button" aria-pressed="false">Ruta circular</button>
@@ -893,6 +913,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
     <ul id="avisos" class="avisos"></ul>
     <div id="opciones" class="opciones"></div>
     <p id="nota-opciones" class="nota"></p>
+    <button id="otras-opciones" class="ancho" type="button" hidden>Buscar otras opciones entre estos puntos</button>
     <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
     <details id="transporte" class="caja"><summary>Llegar y volver en transporte público</summary><div id="pt-lista"></div></details>
@@ -904,11 +925,22 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
       <p id="p-lectura" class="nota p-lectura"></p>
       <p id="p-leyenda" class="p-leyenda"></p>
     </section>
-    <button id="guardar" class="principal" type="button">Guardar para usar sin cobertura</button>
+    <button id="guardar-solo" class="principal" type="button">Guardar en mis rutas</button>
     <button id="seguir-actual" class="principal" type="button" hidden>Seguir esta ruta</button>
+    <button id="guardar" class="ancho" type="button">Guardar para usar sin cobertura</button>
     <p id="g-progreso" class="nota" role="status"></p>
     <button id="cancelar-guardar" class="ancho" type="button" hidden>Cancelar</button>
-    <button id="gpx" class="ancho" type="button">Descargar GPX para OsmAnd</button>
+    <h2>Enviar o descargar</h2>
+    <div class="enviar"><button id="enviar" class="ancho" type="button" hidden>Enviar a alguien</button><button id="copiar" class="ancho" type="button">Copiar enlace</button></div>
+    <p id="t-copiar" class="nota" role="status"></p>
+    <input id="enlace-a-mano" type="text" readonly hidden aria-label="Enlace de la ruta">
+    <p class="nota">Quien abra el enlace verá esta misma ruta, también el punto de salida.</p>
+    <button id="gpx" class="ancho" type="button">Descargar para el GPS o el reloj</button>
+    <details><summary>Cómo pasarla al reloj o a otra aplicación</summary>
+      <p class="nota">Es un archivo GPX, el formato que leen casi todos los relojes, GPS y aplicaciones de mapas, como OsmAnd.</p>
+      <p class="nota">En el móvil, abre el archivo y elige la aplicación de tu reloj. Allí guárdala y envíala al reloj.</p>
+      <p class="nota">Con Garmin, si el móvil no la abre, entra en la web de Garmin Connect, en Entrenamiento, Trayectos, Importar.</p>
+    </details>
     <div class="modos vistas" role="group" aria-label="Qué colores ver en el mapa">
       <button id="vista-carretera" type="button" aria-pressed="true">Carretera</button>
       <button id="vista-confianza" type="button" aria-pressed="false">Confianza</button>
@@ -966,7 +998,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   </section>
   <div class="pie">
     <p>Versión de prueba. Los tiempos son aproximados y sin pausas. Los avisos dependen de lo que hay en los mapas: puede faltar alguno.</p>
-    <p>Las rutas que guardas y tu posición se quedan en este aparato. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
+    <p>Las rutas que guardas y tu posición se quedan en este aparato. Solo sale de aquí una ruta si tú envías su enlace o su archivo. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
   </div>
 </main>
 <section id="guia" class="guia" aria-label="Seguir la ruta" hidden>
@@ -1484,13 +1516,13 @@ const Ruta = (() => {
   }
 
   // marcas: [{ p: [lat, lon], nombre }]
-  function gpx(ruta, titulo, marcas = []) {
+  function gpx(ruta, titulo, marcas = [], modo = 'pie') {
     const x = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
     const pt = (tag, p, dentro) => `<${tag} lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}">${dentro}</${tag}>`;
     return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Mapa de camins" xmlns="http://www.topografix.com/GPX/1/1">\n'
       + `<metadata><name>${x(titulo)}</name><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>\n`
       + marcas.map(m => pt('wpt', m.p, `<name>${x(m.nombre)}</name>`)).join('\n')
-      + `\n<trk><name>${x(titulo)}</name><trkseg>\n`
+      + `\n<trk><name>${x(titulo)}</name><type>${modo === 'bici' ? 'cycling' : 'hiking'}</type><trkseg>\n`
       + ruta.coords.map((p, i) => pt('trkpt', p, ruta.alturas[i] == null ? '' : `<ele>${ruta.alturas[i]}</ele>`)).join('\n')
       + '\n</trkseg></trk></gpx>\n';
   }
@@ -2548,6 +2580,100 @@ function Paradas({ mapa, puntoDe, poner, salida, actual, alCargar }) {
   return { pintar, avisos: () => avisosHechos, olvidar() { hecha = null; avisosHechos = []; vez++; }, ocultar(si) { if (visibles) { si ? capa.remove() : capa.addTo(mapa); if (si) aviso(''); else pintarMapa(); } } };
 }
 </script>
+<script>// Enlaces para enviar una ruta. Sin mapa ni red, para poder probarlo aparte.
+// Dentro va lo que se pidió a BRouter y unos puntos de guía del recorrido, no la ruta entera: así el enlace es corto.
+// Quien lo abre la vuelve a calcular; los puntos de guía dicen si ha salido la misma y, si no, sirven para rehacerla.
+// Todo va detrás de "#": esa parte de la dirección no se envía a ningún servidor.
+const Enlace = (Seguir => {
+  const LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const MAX_TITULO = 80, MAX_PUNTOS = 10, MAX_GUIA = 60;
+  const CATALUNYA = [40.4, 43, 0, 3.6];
+
+  // Puntos repartidos por la ruta, siempre sobre vértices suyos, con el primero y el último.
+  function guia(coords) {
+    const { km, total } = Seguir.preparar(coords), n = Math.max(6, Math.min(36, Math.round(total / 800))), out = [coords[0]];
+    let i = 0;
+    for (let k = 1; k < n; k++) {
+      const meta = total * k / n, antes = i;
+      while (i < coords.length - 1 && km[i] < meta) i++;
+      if (i > antes && i < coords.length - 1) out.push(coords[i]);
+    }
+    out.push(coords[coords.length - 1]);
+    return out;
+  }
+
+  const suma = t => ([...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0).toString(36);
+  const aTexto = t => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+  const deTexto = t => new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+
+  // Diferencias entre un punto y el siguiente, de cinco en cinco bits.
+  function apretar(puntos) {
+    let out = '', a = 0, b = 0;
+    const poner = v => { v = v < 0 ? -2 * v - 1 : 2 * v; do { const q = v % 32; v = Math.floor(v / 32); out += LETRAS[q + (v ? 32 : 0)]; } while (v); };
+    for (const p of puntos) { const x = Math.round(p[0] * 1e5), y = Math.round(p[1] * 1e5); poner(x - a); poner(y - b); a = x; b = y; }
+    return out;
+  }
+  function soltar(t) {
+    const n = [];
+    let v = 0, peso = 1;
+    for (const c of t) { const q = LETRAS.indexOf(c); v += (q % 32) * peso; if (q >= 32) peso *= 32; else { n.push(v % 2 ? -(v + 1) / 2 : v / 2); v = 0; peso = 1; } }
+    const out = [];
+    let a = 0, b = 0;
+    for (let i = 0; i + 1 < n.length; i += 2) out.push([(a += n[i]) / 1e5, (b += n[i + 1]) / 1e5]);
+    return out;
+  }
+
+  // envio: { modo, titulo, nivel, forma, puntos: [{ p, texto }], guia, metros }.
+  // forma: 'puntos' (de A a B), 'vuelta' (con radio y rumbo) o 'guia' (solo se puede rehacer con los puntos de guía).
+  function crear(e) {
+    const datos = [e.modo === 'bici' ? 1 : 0, e.titulo.slice(0, MAX_TITULO), e.nivel, e.forma === 'guia' ? 1 : e.forma === 'vuelta' ? [e.radio, e.rumbo] : 0, Math.round(e.metros),
+      ...e.puntos.map(({ p, texto }) => [Math.round(p[0] * 1e6), Math.round(p[1] * 1e6), ...(texto ? [texto.slice(0, MAX_TITULO)] : [])])];
+    const t = `1.${aTexto(JSON.stringify(datos))}.${apretar(e.guia)}`;
+    return `r=${t}.${suma(t)}`; // acaba en letra o número: hay programas que se comen los signos del final
+  }
+
+  // Busca un enlace dentro de cualquier texto. Devuelve null si no hay, { error } si está mal o el envío.
+  function leer(texto) {
+    const m = /[#?&]r=(\d+)\.([\w.-]*)/.exec(texto || '');
+    if (!m) return null;
+    if (m[1] !== '1') return { error: 'Este enlace es de una versión más nueva de la web. Vuelve a cargarla y prueba otra vez.' };
+    const mal = { error: 'El enlace está incompleto o dañado. Pide que te lo envíen otra vez.' };
+    try {
+      const [datos, traza, fin] = m[2].split('.');
+      if (suma(`1.${datos}.${traza}`) !== fin) return mal;
+      const [bici, titulo, nivel, pide, metros, ...sitios] = JSON.parse(deTexto(datos)), dibujo = soltar(traza);
+      const dentro = ([a, b]) => a >= CATALUNYA[0] && a <= CATALUNYA[1] && b >= CATALUNYA[2] && b <= CATALUNYA[3];
+      const puntos = sitios.map(([a, b, t]) => ({ p: [a / 1e6, b / 1e6], texto: typeof t === 'string' ? t.slice(0, MAX_TITULO) : '' }));
+      const vuelta = Array.isArray(pide);
+      const bien = [0, 1].includes(bici) && typeof titulo === 'string' && [0, 1, 2, 3].includes(nivel) && metros > 0 && metros < 1e6
+        && puntos.length >= 1 && puntos.length <= MAX_PUNTOS && puntos.every(x => dentro(x.p)) && dibujo.length >= 2 && dibujo.length <= MAX_GUIA && dibujo.every(dentro)
+        && (vuelta ? puntos.length === 1 && pide.length === 2 && pide[0] >= 100 && pide[0] <= 50000 && pide[1] >= 0 && pide[1] < 360 : pide === 1 || pide === 0 && puntos.length > 1);
+      if (!bien) return mal;
+      return { modo: bici ? 'bici' : 'pie', titulo: titulo.slice(0, MAX_TITULO), nivel, metros, puntos, guia: dibujo,
+        ...(vuelta ? { forma: 'vuelta', radio: +pide[0], rumbo: +pide[1] } : { forma: pide ? 'guia' : 'puntos' }) };
+    } catch { return mal; }
+  }
+
+  // ¿La ruta calculada ahora es la que se envió? Mira la longitud y que pase por todos los puntos de guía, en orden.
+  function misma(ruta, envio) {
+    if (Math.abs(ruta.distancia - envio.metros) > Math.max(60, envio.metros * 0.02)) return false;
+    let i = 1;
+    return envio.guia.every(p => {
+      while (i < ruta.coords.length && separacion(p, ruta.coords[i - 1], ruta.coords[i]) > 30) i++;
+      return i < ruta.coords.length;
+    });
+  }
+  // Metros de un punto al trozo de camino entre otros dos.
+  function separacion(p, a, b) {
+    const ky = 111320, kx = ky * Math.cos(p[0] * Math.PI / 180), ax = (a[1] - p[1]) * kx, ay = (a[0] - p[0]) * ky, dx = (b[1] - a[1]) * kx, dy = (b[0] - a[0]) * ky, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+    return Math.hypot(ax + t * dx, ay + t * dy);
+  }
+
+  return { guia, crear, leer, misma };
+})(typeof module !== 'undefined' ? require('./seguir.js') : Seguir);
+if (typeof module !== 'undefined') module.exports = Enlace;
+</script>
 <script>// Fuentes y refugios junto a una ruta. Sin mapa ni red, para poder probarlo aparte. El archivo lo hace fuentes/generar.py.
 const Servicios = (Seguir => {
   // Cada punto: [clase, latitud, longitud, nombre, datos].
@@ -2739,7 +2865,7 @@ const Guia = app => {
   // En iPhone, la web abierta desde su icono no comparte lo guardado con Safari, y Safari borra lo que no se usa.
   const faltaIcono = esIphone && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
   const grafico = Grafico($('g-grafico'), { alto: 56 });
-  let rutas = [], guardando = null, mensaje = null, viaje = null;
+  let rutas = [], guardando = null, mensaje = null, viaje = null, editando = null;
 
   const crear = (tipo, datos, ...hijos) => { const e = Object.assign(document.createElement(tipo), datos); e.append(...hijos); return e; };
   const boton = (texto, accion, clase = '') => { const b = crear('button', { type: 'button', textContent: texto, className: clase }); b.addEventListener('click', accion); return b; };
@@ -2789,28 +2915,29 @@ const Guia = app => {
 
   async function guardar(datos) {
     if (guardando) return;
-    const control = new AbortController(), nueva = !rutas.some(r => r.id === datos.id);
+    const control = new AbortController(), antes = rutas.find(r => r.id === datos.id);
     guardando = { id: datos.id, control, texto: 'Preparando…' };
     mensaje = null;
     pintar();
-    const decir = t => { if (guardando) { guardando.texto = t; $('g-progreso').textContent = t; } };
+    const decir = t => { if (guardando) { guardando.texto = t; for (const e of [$('g-progreso'), $('g-progreso-lista')]) if (e) e.textContent = t; } };
     try {
       navigator.storage?.persist?.().catch(() => {});
       await webLista();
       const { completar, ...ruta } = datos;
       if (completar) Object.assign(ruta, await completar());
       // Se apunta desde el principio: así, si se corta, se puede completar después.
-      Object.assign(ruta, { guardada: ruta.guardada || Date.now(), completa: false });
+      Object.assign(ruta, { guardada: antes ? antes.guardada : Date.now(), titulo: antes ? antes.titulo : ruta.titulo, completa: false, sinMapa: false });
       await escribir(ruta);
       const lista = Seguir.baldosas(ruta.coords);
       const { faltan, lleno } = await bajarMapa(lista, control.signal, (n, t) => decir(`Guardando el mapa… ${Math.floor(n / t * 100)} %. No cierres la web.`));
       ruta.completa = !faltan;
+      ruta.titulo = (rutas.find(r => r.id === ruta.id) || ruta).titulo; // por si le han cambiado el nombre mientras tanto
       await escribir(ruta);
       mensaje = { id: ruta.id, mal: !!faltan, texto: lleno ? 'No queda sitio en este aparato. Borra alguna ruta guardada o libera espacio, y pulsa "Completar el mapa".'
         : faltan ? 'Se ha cortado y falta parte del mapa. Con buena conexión, pulsa "Completar el mapa".'
         : 'Guardada. Ya puedes seguirla sin cobertura.' + (ruta.cruces && ruta.zonas ? '' : ' No he podido comprobar todos los cruces de agua y carreteras: puede faltar algún aviso.') + (ruta.servicios ? '' : ' Va sin fuentes ni refugios: no los he podido cargar.') };
     } catch (e) {
-      if (control.signal.aborted) { if (nueva) await quitar(datos.id); }
+      if (control.signal.aborted) { if (!antes) await quitar(datos.id); else if (antes.sinMapa) { await escribir({ ...antes, titulo: (rutas.find(r => r.id === antes.id) || antes).titulo }); await leerRutas(); await limpiarMapas(); } }
       else mensaje = { id: datos.id, mal: true, texto: 'No he podido guardarla. Comprueba tu conexión y vuelve a probar.' };
     }
     guardando = null;
@@ -2821,52 +2948,96 @@ const Guia = app => {
   async function quitar(id) {
     await (await caches.open(RUTAS)).delete(direccion(id));
     await leerRutas();
-    // Solo se borran los trozos de mapa que no usa ninguna otra ruta.
-    const usados = new Set(rutas.flatMap(r => Seguir.baldosas(r.coords)).map(URL_MAPA)), c = await caches.open(MAPAS);
+    await limpiarMapas();
+  }
+  // Solo se borran los trozos de mapa que no usa ninguna otra ruta.
+  async function limpiarMapas() {
+    const usados = new Set(rutas.filter(r => !r.sinMapa).flatMap(r => Seguir.baldosas(r.coords)).map(URL_MAPA)), c = await caches.open(MAPAS);
     for (const k of await c.keys()) if (!usados.has(k.url)) await c.delete(k);
+  }
+
+  // Guarda solo la ruta, sin el mapa: ocupa muy poco y es al momento.
+  async function guardarSolo(datos) {
+    const { completar, ...ruta } = datos;
+    Object.assign(ruta, { guardada: Date.now(), completa: false, sinMapa: true });
+    try {
+      navigator.storage?.persist?.().catch(() => {});
+      await escribir(ruta);
+      await leerRutas();
+      mensaje = { id: ruta.id, texto: 'Guardada en "Mis rutas". Para seguirla hace falta cobertura, si no guardas también el mapa.' };
+    } catch { mensaje = { id: ruta.id, mal: true, texto: 'No he podido guardarla. Puede que no quede sitio en este aparato.' }; }
+    pintar();
+    // Los avisos de agua y carreteras y las fuentes se añaden cuando están, sin hacer esperar.
+    completar().then(async extra => {
+      const r = rutas.find(x => x.id === ruta.id);
+      if (r && r.sinMapa && !(guardando && guardando.id === r.id)) await escribir(Object.assign(r, extra));
+    }).catch(() => {});
   }
 
   // ---------- Pantalla de guardar ----------
   function pintar() {
-    $('guardadas').hidden = !rutas.length;
-    $('t-guardadas').textContent = `Rutas guardadas (${rutas.length})`;
+    $('t-guardadas').textContent = rutas.length ? `Mis rutas (${rutas.length})` : 'Mis rutas';
+    $('sin-guardadas').hidden = !!rutas.length;
     $('l-guardadas').replaceChildren(...rutas.map(r => {
-      const seguir = boton('Seguir', () => empezar(r), 'principal'), borrar = boton('Borrar', async () => {
+      const ver = boton('Ver', () => { $('guardadas').open = false; app.ver(r); }, 'principal'), seguir = boton('Seguir', () => empezar(r)), borrar = boton('Borrar', async () => {
         if (!borrar.dataset.seguro) { borrar.dataset.seguro = 1; borrar.textContent = '¿Seguro? Borrar'; setTimeout(() => { delete borrar.dataset.seguro; borrar.textContent = 'Borrar'; }, 4000); return; }
         borrar.disabled = true;
         await quitar(r.id);
         if (mensaje && mensaje.id === r.id) mensaje = null;
         pintar();
-      });
-      seguir.setAttribute('aria-label', 'Seguir ' + r.titulo); borrar.setAttribute('aria-label', 'Borrar ' + r.titulo);
+      }, 'texto');
+      ver.setAttribute('aria-label', 'Ver ' + r.titulo); seguir.setAttribute('aria-label', 'Seguir ' + r.titulo); borrar.setAttribute('aria-label', 'Borrar ' + r.titulo);
       borrar.disabled = !!guardando;
-      const fila = crear('div', { className: 'g-botones' }, seguir, borrar);
-      const li = crear('li', {}, crear('strong', { textContent: r.titulo }),
-        crear('small', { textContent: `${dist(r.distancia)} · ${Ruta.tiempoTexto(r.segundos)} · ${Math.round(r.subida)} m de subida · guardada el ${new Date(r.guardada).toLocaleDateString('es', { day: 'numeric', month: 'long' })}` }), fila);
-      if (!r.completa && !(guardando && guardando.id === r.id)) li.append(crear('p', { className: 'nota', textContent: 'Falta parte del mapa.' }), Object.assign(boton('Completar el mapa', () => guardar(r), 'ancho'), { disabled: !!guardando }));
+      const fila = crear('div', { className: 'g-botones' }, ver, seguir), bajando = !!guardando && guardando.id === r.id;
+      const mas = crear('div', { className: 'g-mas' }, boton('Cambiar nombre', () => { editando = { id: r.id, texto: r.titulo }; pintar(); $('nombre-ruta').select(); }, 'texto'),
+        ...(r.completa || bajando || !puede ? [] : [Object.assign(boton(r.sinMapa ? 'Guardar su mapa' : 'Completar el mapa', () => guardar(r), 'texto'), { disabled: !!guardando })]), borrar);
+      const li = crear('li', {}, editando && editando.id === r.id ? cambiarNombre(r) : crear('strong', { textContent: r.titulo }),
+        crear('small', { textContent: `${dist(r.distancia)} · ${Ruta.tiempoTexto(r.segundos)} · ${Math.round(r.subida)} m de subida · guardada el ${new Date(r.guardada).toLocaleDateString('es', { day: 'numeric', month: 'long' })}. ${r.completa ? 'Se puede usar sin cobertura.' : r.sinMapa ? 'Sin mapa guardado: necesita cobertura.' : 'Falta parte del mapa.'}` }), fila, mas);
+      if (bajando) li.append(crear('p', { id: 'g-progreso-lista', className: 'nota', textContent: guardando.texto }), boton('Cancelar', () => guardando && guardando.control.abort(), 'texto'));
+      else if (mensaje && mensaje.id === r.id && mensaje.mal) li.append(crear('p', { className: 'nota', textContent: mensaje.texto }));
       return li;
     }));
 
     const d = app.actual(), id = d && Seguir.clave(d.coords, d.modo), ya = rutas.find(r => r.id === id), esta = guardando && guardando.id === id;
     $('guardar').hidden = !puede || !!(ya && ya.completa) || !!esta;
     $('guardar').disabled = !!guardando;
-    $('guardar').textContent = ya ? 'Completar el mapa' : 'Guardar para usar sin cobertura';
-    $('seguir-actual').hidden = !(ya && ya.completa);
+    $('guardar').textContent = !ya ? 'Guardar para usar sin cobertura' : ya.sinMapa ? 'Guardar también su mapa' : 'Completar el mapa';
+    $('guardar-solo').hidden = !puede || !!ya || !!esta;
+    $('seguir-actual').hidden = !ya || !!esta;
     $('cancelar-guardar').hidden = !esta;
     const m = mensaje && mensaje.id === id ? mensaje : null;
-    $('g-progreso').textContent = !puede ? '' : guardando ? guardando.texto : m ? m.texto : ya && ya.completa ? 'Guardada en este aparato.'
-      : d && !faltaIcono ? `Guarda la ruta y su mapa en este aparato: unos ${mb(Seguir.bytes(Seguir.baldosas(d.coords)))}. Mejor con wifi.` : '';
+    $('g-progreso').textContent = !puede ? '' : guardando ? guardando.texto : m ? m.texto : ya && ya.completa ? 'Guardada en este aparato, con su mapa.'
+      : d && !faltaIcono ? `${ya ? 'Guardada en "Mis rutas". Con' : 'Para usarla sin cobertura se guarda también'} el mapa${ya ? ' ocupa' : ':'} unos ${mb(Seguir.bytes(Seguir.baldosas(d.coords)))}. Mejor con wifi.` : '';
     $('g-progreso').classList.toggle('error', !!(m && m.mal));
   }
 
-  function pulsarGuardar() {
+  function cambiarNombre(r) {
+    const campo = crear('input', { id: 'nombre-ruta', type: 'text', maxLength: 80, value: editando.texto, enterKeyHint: 'done' });
+    campo.setAttribute('aria-label', 'Nombre de la ruta');
+    campo.addEventListener('input', () => { editando.texto = campo.value; });
+    campo.addEventListener('keydown', e => { if (e.key === 'Escape') { editando = null; pintar(); } });
+    const f = crear('form', { className: 'nombre' }, campo, crear('button', { type: 'submit', textContent: 'Guardar' }));
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const nuevo = campo.value.trim();
+      editando = null;
+      // Si se está guardando su mapa, el nombre se escribe también al acabar.
+      if (nuevo) { r.titulo = nuevo; await escribir(r).catch(() => {}); }
+      app.repintar(); pintar();
+    });
+    return f;
+  }
+
+  function pulsarGuardar(conMapa) {
     if (faltaIcono) {
       $('instalar').open = true;
       $('instalar').scrollIntoView({ block: 'start' });
       return;
     }
     const d = app.actual();
-    if (d) guardar({ ...d, id: Seguir.clave(d.coords, d.modo) });
+    if (!d) return;
+    const id = Seguir.clave(d.coords, d.modo);
+    if (conMapa) guardar({ ...d, id }); else guardarSolo({ ...d, id });
   }
 
   // ---------- Seguir ----------
@@ -3034,14 +3205,15 @@ const Guia = app => {
   document.addEventListener('visibilitychange', () => { if (viaje && document.visibilityState === 'visible') vigilar(); });
   new ResizeObserver(() => { if (viaje) mapa.invalidateSize({ animate: false }); }).observe($('mapa'));
 
-  $('guardar').addEventListener('click', pulsarGuardar);
+  $('guardar').addEventListener('click', () => pulsarGuardar(true));
+  $('guardar-solo').addEventListener('click', () => pulsarGuardar(false));
   $('cancelar-guardar').addEventListener('click', () => guardando && guardando.control.abort());
   $('seguir-actual').addEventListener('click', () => { const d = app.actual(), r = d && rutas.find(x => x.id === Seguir.clave(d.coords, d.modo)); if (r) empezar(r); });
   $('instalar').hidden = !puede || !faltaIcono;
 
   const conexion = () => {
     $('sin-red').hidden = navigator.onLine;
-    $('sin-red').textContent = rutas.length ? 'No hay conexión. Puedes seguir tus rutas guardadas.' : 'No hay conexión, y no hay rutas guardadas en este aparato.';
+    $('sin-red').textContent = rutas.some(r => r.completa) ? 'No hay conexión. Puedes seguir las rutas que guardaste con su mapa.' : 'No hay conexión, y no hay rutas guardadas con su mapa en este aparato.';
     if (!navigator.onLine && rutas.length) $('guardadas').open = true;
   };
   addEventListener('online', conexion); addEventListener('offline', conexion);
@@ -3054,12 +3226,12 @@ const Guia = app => {
       let r = null;
       try { r = JSON.parse(localStorage.getItem(RECUERDO)); } catch { /* nada que retomar */ }
       const ruta = r && Date.now() - r.hora < 12 * 3600e3 && rutas.find(x => x.id === r.id);
-      if (ruta) empezar(ruta, r.avance == null ? null : { avance: r.avance, hora: r.hora });
+      if (ruta && !app.hayEnlace()) empezar(ruta, r.avance == null ? null : { avance: r.avance, hora: r.hora });
     }
     conexion(); pintar();
   })();
 
-  return { pintar, activa: () => !!viaje };
+  return { pintar, activa: () => !!viaje, titulo: id => (rutas.find(r => r.id === id) || {}).titulo };
 };
 </script>
 <script>(() => {
@@ -3099,8 +3271,10 @@ const Guia = app => {
   let capa = L.layerGroup().addTo(mapa);
   const idPerfil = {}, subida = {};
   let modo = 'pie', candidatas = [], elegida = 'sin', calculando = false, faltan = false, encuadrar = true;
+  let abierta = null; // ruta guardada o recibida por enlace que se está mirando: { envio, titulo, ruta, origen, cambiada }
   let turno = 0, control = null, espera = null, ultimaBusqueda = 0;
 
+  const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const dormir = ms => new Promise(r => setTimeout(r, ms));
 
   const icono = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`; return t.content.firstChild; };
@@ -3177,6 +3351,11 @@ const Guia = app => {
     const p = buscarPunto(id);
     if (!p) return;
     if (!CATALUNYA.contains([lat, lon])) return estado('Ese punto queda fuera de Cataluña.', true);
+    colocar(p, lat, lon, nombre);
+    activar(siguiente());
+    pedir();
+  }
+  function colocar(p, lat, lon, nombre) {
     if (p.m) p.m.setLatLng([lat, lon]);
     else {
       const m = p.m = L.marker([lat, lon], { draggable: true, autoPan: true, keyboard: false, title: 'Arrástralo para moverlo', icon: dibujoPin(p) }).addTo(mapa);
@@ -3189,8 +3368,6 @@ const Guia = app => {
     }
     p.ultima = p.m.getLatLng();
     p.texto = nombre || 'Punto en el mapa';
-    activar(siguiente());
-    pedir();
   }
 
   function estado(texto, error) {
@@ -3202,11 +3379,9 @@ const Guia = app => {
   function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); foco = null; $('resultado').hidden = true; }
 
   function pedir() {
-    clearTimeout(espera);
-    turno++;
-    if (control) control.abort();
-    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; hechas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
-    limpiarRuta();
+    abierta = null;
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    reiniciar();
     if (!completos()) {
       subirPerfil(modo).catch(() => {});
       return estado('');
@@ -3215,6 +3390,17 @@ const Guia = app => {
     if (circular) { subirPerfil(modo).catch(() => {}); return estado(''); }
     estado('Calculando la primera ruta… puede tardar medio minuto.');
     espera = setTimeout(calcular, 500);
+  }
+
+  function reiniciar() {
+    clearTimeout(espera);
+    turno++;
+    if (control) control.abort();
+    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; hechas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
+    limpiarRuta();
+    $('bloque-rodeo').hidden = circular || !!abierta;
+    for (const id of ['t-copiar', 't-enlace']) decir(id, '');
+    $('enlace-a-mano').hidden = true;
   }
 
   // Las reglas se envían una vez y se recuerda su número en el navegador (nunca ubicaciones).
@@ -3308,7 +3494,7 @@ const Guia = app => {
         if (mio !== turno) return;
         continue;
       }
-      if (res.ruta) { Object.assign(res.ruta, { nivel: 3, extra, clase: `v${p.rumbo}-${p.radio}` }); seguidos = 0; }
+      if (res.ruta) { Object.assign(res.ruta, { nivel: 3, extra, vuelta: p, clase: `v${p.rumbo}-${p.radio}` }); seguidos = 0; }
       else { fallo = res.fallo; if (fallo.tipo === 'sin-camino' && !candidatas.length && hechas.length === 3) break; }
       hechas.push({ ...p, ruta: res.ruta || null });
       candidatas = hechas.map(h => h.ruta).filter(Boolean);
@@ -3325,6 +3511,7 @@ const Guia = app => {
 
   // Lo que se enseña: { rutas: [{ clase, ruta, nombre }], fuera, rapida }, o null si no hay nada.
   function seleccion() {
+    if (abierta) return abierta.ruta && !abierta.ruta.prohibida ? { exactas: true, rutas: [{ clase: 'abierta', ruta: abierta.ruta, nombre: titulo() }] } : null;
     if (!circular) return Ruta.elegir(candidatas, rodeo(), modo);
     const { rutas, exactas } = Vuelta.elegir(hechas, objetivo, modo);
     return rutas.length ? { exactas, rutas: rutas.map(ruta => ({ clase: ruta.clase, ruta, nombre: `${Vuelta.dificultad(ruta, modo).nombre}, hacia el ${Vuelta.direccion(ruta)}` })) } : null;
@@ -3347,10 +3534,12 @@ const Guia = app => {
     if (lluvia) rutas.push({ clase: 'lluvia', ruta: lluvia });
     const actual = rutas.find(x => x.clase === elegida) || rutas[circular ? 0 : rutas.length - 1];
     const ruta = actual.ruta;
-    if (circular) estado(calculando ? `Buscando más rutas circulares… (${hechas.length} probadas)` : faltan ? CORTE : '', !calculando && faltan);
+    if (abierta) estado('');
+    else if (circular) estado(calculando ? `Buscando más rutas circulares… (${hechas.length} probadas)` : faltan ? CORTE : '', !calculando && faltan);
     else estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
     $('reintentar').hidden = calculando || !faltan;
-    $('otras-vueltas').hidden = !circular || calculando;
+    $('otras-vueltas').hidden = !circular || calculando || !!abierta;
+    $('otras-opciones').hidden = circular || !abierta;
 
     // Mientras llegan vueltas nuevas y no se ha escogido ninguna, el mapa las sigue encuadrando.
     if (circular && elegida === 'sin' && ruta !== dibujada) encuadrar = true;
@@ -3409,7 +3598,8 @@ const Guia = app => {
     if (conFoco) { const e = $('opciones').querySelector(`[data-clase="${conFoco}"]`); if (e) e.focus(); }
 
     let nota = '';
-    if (circular) {
+    if (abierta) nota = abierta.cambiada ? `El mapa ha cambiado desde que se creó esta ruta (medía ${dist(abierta.envio.metros)}): puede no ser exactamente la misma.` : abierta.origen === 'enlace' ? 'Ruta recibida por enlace.' : 'Ruta guardada en este aparato.';
+    else if (circular) {
       const hay = new Set(rutas.map(x => Vuelta.dificultad(x.ruta, modo).nivel)), faltas = Vuelta.NOMBRES.filter((_, i) => !hay.has(i)).map(x => x.toLowerCase());
       if (!sel.exactas) nota = `${calculando || faltan ? 'De momento no hay' : 'No he encontrado'} ninguna que se ajuste bien a ${medidaTexto()}. Estas son las más cercanas.`;
       if (!calculando && !faltan && faltas.length) nota += ` No he encontrado ninguna ${faltas.join(' ni ')} en las que he probado desde aquí.`;
@@ -3488,8 +3678,8 @@ const Guia = app => {
   function analizar(ruta) {
     ruta.analisis ??= (async () => {
       const [a, b] = await Promise.allSettled([Promise.all(Riesgos.teselas(ruta.coords).map(tesela)).then(x => Riesgos.cruces(ruta, x.flat())), inundables(ruta)]);
-      ruta.cruces = a.status === 'fulfilled' ? a.value : null;
-      ruta.zonas = b.status === 'fulfilled' ? b.value : null;
+      ruta.cruces = a.status === 'fulfilled' ? a.value : ruta.cruces || null; // en una guardada puede haber lo de antes
+      ruta.zonas = b.status === 'fulfilled' ? b.value : ruta.zonas || null;
       if (!ruta.cruces || !ruta.zonas) ruta.analisis = null; // se vuelve a intentar al escogerla de nuevo
       ruta.analizada = true;
     })();
@@ -3514,7 +3704,7 @@ const Guia = app => {
       const res = await pedirRuta(sitios, m, base.nivel, control.signal, (base.extra || '') + '&profile:lluvia=1&nogos=' + evitar.map(x => `${x.p[1].toFixed(5)},${x.p[0].toFixed(5)},${x.radio},${x.peso}`).join('%7C'));
       if (mio !== turno) return;
       if (!res.ruta) { fallo = true; break; }
-      ultima = res.ruta; ultima.nivel = base.nivel;
+      ultima = res.ruta; ultima.nivel = base.nivel; ultima.guiada = true;
       await analizar(ultima);
       if (mio !== turno) return;
       if (!ultima.cruces) { fallo = true; break; }
@@ -3542,13 +3732,96 @@ const Guia = app => {
     return s && Sol.aviso(s, ruta.segundos, ...ruta.coords[ruta.coords.length - 1]);
   }
 
-  const colocadas = () => puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], letra: letraDe(p), nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
+  const colocadas = () => puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: p.texto === 'Punto en el mapa' ? '' : p.texto, letra: letraDe(p), nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
   function tituloRuta(sinNombre) {
     const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
     return (circular ? `Ruta circular${a ? ' desde ' + a : ''}` : a && b ? `${a} - ${b}` : sinNombre) + (modo === 'bici' ? ' en bici' : ' a pie');
   }
 
-  function descargar() {
+  // El nombre que le haya puesto al guardarla, el que traía o el que sale de los puntos.
+  const titulo = (sinNombre = 'Ruta') => dibujada && guia && guia.titulo(Seguir.clave(dibujada.coords, modo)) || (abierta ? abierta.titulo : '') || tituloRuta(sinNombre);
+  const decir = (id, texto, mal) => { $(id).textContent = texto; $(id).classList.toggle('error', !!mal); };
+
+  // ---------- Enlaces ----------
+  function direccionEnlace() {
+    const r = dibujada, puntosE = puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: p.texto === 'Punto en el mapa' ? '' : p.texto || '' }; });
+    const forma = r.guiada || circular && !r.vuelta ? { forma: 'guia' } : circular ? { forma: 'vuelta', ...r.vuelta } : { forma: 'puntos' };
+    return location.href.split(/[?#]/)[0] + '#' + Enlace.crear({ modo, titulo: titulo(), nivel: r.nivel ?? 3, ...forma, metros: r.distancia, puntos: puntosE, guia: Enlace.guia(r.coords) });
+  }
+  async function copiarEnlace() {
+    const url = direccionEnlace();
+    try { await navigator.clipboard.writeText(url); decir('t-copiar', 'Enlace copiado. Pégalo donde quieras.'); }
+    catch { decir('t-copiar', 'No he podido copiarlo. Cópialo tú de aquí:', true); $('enlace-a-mano').value = url; $('enlace-a-mano').hidden = false; $('enlace-a-mano').select(); }
+  }
+  async function enviarEnlace() {
+    const r = dibujada;
+    try { await navigator.share({ title: titulo(), text: `${titulo()}: ${Ruta.distanciaTexto(r.distancia)} y ${Math.round(r.subida)} m de subida.`, url: direccionEnlace() }); }
+    catch (e) { if (e.name !== 'AbortError') copiarEnlace(); }
+  }
+
+  // Enseña una ruta concreta, guardada o recibida, con todo su detalle. Con "ruta" no hay que calcular nada.
+  let pendiente = null;
+  function abrir(nueva) {
+    if (guia.activa()) { pendiente = nueva; return; } // mientras se sigue otra ruta, espera a que salga
+    abierta = nueva;
+    const { envio } = nueva;
+    ponerModo(envio.modo);
+    for (const p of [...puntos, ...guardados]) if (p.m) p.m.remove();
+    ponerTipo(envio.puntos.length === 1);
+    guardados = [];
+    puntos = envio.puntos.map((x, i, l) => ({ id: !i ? 'A' : i === l.length - 1 ? 'B' : 'P' + (++serie) }));
+    puntos.forEach((p, i) => colocar(p, ...envio.puntos[i].p, envio.puntos[i].texto));
+    activar(null);
+    reiniciar();
+    if (nueva.ruta) { candidatas = [nueva.ruta]; pintar(); } else calcularAbierta();
+  }
+  async function calcularAbierta() {
+    const mio = turno, una = abierta, { envio } = una, sitio = p => L.latLng(p[0], p[1]), extremos = envio.puntos.map(x => sitio(x.p));
+    control = new AbortController();
+    calculando = true;
+    estado('Abriendo la ruta… puede tardar medio minuto.');
+    const pide = async (sitios, extra = '') => { const res = await pedirRuta(sitios, modo, envio.nivel, control.signal, extra); if (res.ruta) Object.assign(res.ruta, { nivel: envio.nivel, extra }); return res; };
+    const seCorta = res => !res.ruta && !/^sin-/.test(res.fallo.tipo || '');
+    let res = {}, fallo = null;
+    if (envio.forma !== 'guia') {
+      res = await pide(extremos, envio.forma === 'vuelta' ? `&engineMode=4&roundTripDistance=${envio.radio}&roundTripStartDirection=${envio.rumbo}` : '');
+      if (mio !== turno) return;
+      if (res.ruta && envio.forma === 'vuelta') res.ruta.vuelta = { radio: envio.radio, rumbo: envio.rumbo };
+      if (seCorta(res)) fallo = res.fallo;
+    }
+    // Si el mapa ha cambiado puede salir otra: entonces se rehace obligando a pasar por los puntos de guía.
+    if (!fallo && !(res.ruta && Enlace.misma(res.ruta, envio))) {
+      const otra = await pide([extremos[0], ...envio.guia.slice(1, -1).map(sitio), extremos[extremos.length - 1]]);
+      if (mio !== turno) return;
+      if (otra.ruta) { otra.ruta.guiada = true; una.cambiada = !Enlace.misma(otra.ruta, envio); res = otra; }
+      else if (res.ruta) una.cambiada = true;
+      else fallo = otra.fallo;
+    }
+    calculando = false;
+    if (fallo) { estado('No he podido abrir la ruta. ' + fallo.texto, true); $('reintentar').hidden = false; return; }
+    una.ruta = res.ruta;
+    candidatas = [res.ruta];
+    pintar();
+  }
+  // Devuelve si había un enlace de ruta en el texto.
+  function abrirEnlace(texto, avisar) {
+    const envio = Enlace.leer(texto);
+    if (!envio) return false;
+    if (envio.error) avisar(envio.error); else abrir({ envio, titulo: envio.titulo, origen: 'enlace' });
+    return true;
+  }
+  const abrirDireccion = () => abrirEnlace(location.hash, t => estado(t, true));
+
+  function verGuardada(r) {
+    const envio = { modo: r.modo, titulo: r.titulo, nivel: 3, forma: 'guia', metros: r.distancia, puntos: r.puntos.map(x => ({ p: x.p, texto: x.texto || '' })), guia: Enlace.guia(r.coords) };
+    // Las guardadas antes de poder volver a verlas no traen el detalle: se calculan otra vez.
+    const { coords, alturas, tramos, distancia, subida, segundos, perfil, cruces, zonas, servicios } = r;
+    const ruta = r.detalle && { coords, alturas, tramos, distancia, subida, segundos, perfil, ...r.detalle, cruces, zonas, servicios, analizada: !!(cruces && zonas) };
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    abrir({ envio, titulo: r.titulo, origen: 'guardada', ruta });
+  }
+
+  async function descargar() {
     const ruta = dibujada;
     if (!ruta) return;
     const marcas = colocadas();
@@ -3557,9 +3830,13 @@ const Guia = app => {
       for (const x of ruta.cruces.rapidas) marcas.push({ p: x.p, nombre: 'Posible cruce de carretera rápida' + (x.nombre ? ': ' + x.nombre : '') });
     }
     if (ruta.servicios) for (const x of [...ruta.servicios.agua, ...ruta.servicios.refugios]) marcas.push({ p: [x.punto[1], x.punto[2]], nombre: `${Servicios.nombre(x.punto)} (${Servicios.CLASES[x.punto[0]].detalle.split('.')[0].toLowerCase()})` });
-    const titulo = tituloRuta('Mapa de camins');
-    const url = URL.createObjectURL(new Blob([Ruta.gpx(ruta, titulo, marcas)], { type: 'application/gpx+xml' }));
-    const e = Object.assign(document.createElement('a'), { href: url, download: titulo.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx' });
+    const nombre = titulo('Mapa de camins'), archivo = (nombre.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'ruta') + '.gpx';
+    const contenido = new File([Ruta.gpx(ruta, nombre, marcas, modo)], archivo, { type: 'application/gpx+xml' });
+    // En el iPhone el archivo se ofrece directamente a las demás aplicaciones, o para guardarlo en Archivos.
+    if (esIphone && navigator.canShare && navigator.canShare({ files: [contenido] }))
+      try { return await navigator.share({ files: [contenido] }); } catch (e) { if (e.name === 'AbortError') return; }
+    const url = URL.createObjectURL(contenido);
+    const e = Object.assign(document.createElement('a'), { href: url, download: archivo });
     document.body.append(e); e.click(); e.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
@@ -3649,6 +3926,7 @@ const Guia = app => {
       { 10: 'Se inunda con frecuencia (de media, cada 10 años).', 100: 'Se inunda alguna vez (de media, cada 100 años).', 500: 'Se inunda rara vez (de media, cada 500 años).' }[x.q], x, 'agua')));
     $('t-rapidas').textContent = !listo ? espera : !c ? mal : c.rapidas.length ? '' : 'No consta ninguno en el mapa.';
     $('l-rapidas').replaceChildren(...(c ? c.rapidas : []).map(x => filaLista(`${enKm(x.km)} · ${x.nombre || 'Carretera'}`, 'Posible cruce a nivel. Míralo en la foto.', sitioEn(x), 'carretera')));
+    $('lluvia').hidden = circular && !ruta.extra; // sin saber cómo se pidió la vuelta no se le puede buscar alternativa
     $('lluvia').disabled = buscandoLluvia || calculando;
     $('t-lluvia').textContent = textoLluvia;
   }
@@ -3769,15 +4047,18 @@ const Guia = app => {
   }
 
   mapa.on('click', e => { if (activo && !guia.activa()) poner(activo, e.latlng.lat, e.latlng.lng); });
-  $('reintentar').addEventListener('click', () => circular ? calcularVueltas() : pedir());
+  $('reintentar').addEventListener('click', () => abierta ? abrir({ ...abierta, ruta: null, cambiada: false }) : circular ? calcularVueltas() : pedir());
   $('rodeo').addEventListener('input', () => { textoRodeo(); if (candidatas.length) pintar(); });
   for (const m of ['pie', 'bici']) $('modo-' + m).addEventListener('click', () => {
     if (modo === m) return;
+    ponerModo(m);
+    pedir();
+  });
+  function ponerModo(m) {
     modo = m;
     for (const x of ['pie', 'bici']) $('modo-' + x).setAttribute('aria-pressed', String(x === m));
     textoCuanto();
-    pedir();
-  });
+  }
   $('intercambiar').addEventListener('click', () => {
     // Da la vuelta al recorrido entero, paradas incluidas.
     const datos = puntos.map(p => ({ m: p.m, texto: p.texto })).reverse();
@@ -3828,12 +4109,27 @@ const Guia = app => {
       for (const p of puntos) if (p.m) p.m.addTo(mapa);
       guardados = [];
     }
+    ponerTipo(si);
+    activar(siguiente());
+    pedir();
+  });
+  function ponerTipo(si) {
+    circular = si;
     $('tipo-ida').setAttribute('aria-pressed', String(!si));
     $('tipo-vuelta').setAttribute('aria-pressed', String(si));
     $('medida').hidden = !si;
-    $('bloque-rodeo').hidden = si;
-    activar(siguiente());
-    pedir();
+  }
+  $('otras-opciones').addEventListener('click', pedir);
+  $('enviar').hidden = !navigator.share;
+  $('enviar').addEventListener('click', enviarEnlace);
+  $('copiar').addEventListener('click', copiarEnlace);
+  $('f-enlace').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = $('enlace').value.trim();
+    if (!t) return;
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if (!abrirEnlace(t, x => decir('t-enlace', x, true))) return decir('t-enlace', 'Ahí no veo ningún enlace de ruta. Cópialo entero, desde https hasta el final.', true);
+    if (abierta && !abierta.ruta) { $('enlace').value = ''; $('guardadas').open = false; }
   });
   $('buscar-vueltas').addEventListener('click', () => calcularVueltas());
   $('otras-vueltas').addEventListener('click', () => calcularVueltas(true));
@@ -3877,12 +4173,15 @@ const Guia = app => {
     alCargar() { if (dibujada) pintar(); }
   });
   guia = Guia({
+    ver: verGuardada, repintar() { if (dibujada && !guia.activa()) pintar(); }, hayEnlace: () => { const e = Enlace.leer(location.hash); return !!e && !e.error; },
     mapa, fuentes, colores: COLOR, pin: pinDe,
     // La ruta que se está mirando, con lo justo para guardarla.
     actual() {
       const r = dibujada;
       if (!r) return null;
-      const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: tituloRuta('Ruta'), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
+      const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: titulo(), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
+      const { metros, trechos, partes, confianza, desmontar, tunel, carretera, nivel, extra, vuelta, guiada } = r;
+      datos.detalle = { metros, trechos, partes, confianza, desmontar, tunel, carretera, nivel, extra, vuelta, guiada };
       datos.completar = async () => { await Promise.all([analizar(r), fuentes.deRuta(r).catch(() => {})]); return { cruces: r.cruces, zonas: r.zonas, servicios: r.servicios }; };
       return datos;
     },
@@ -3894,12 +4193,14 @@ const Guia = app => {
       if (vista === 'agua') poner(capaAgua);
       paradas.ocultar(si); fuentes.ocultar(si);
       $('aviso-mapa').hidden = true;
+      if (!si && pendiente) { const x = pendiente; pendiente = null; setTimeout(() => abrir(x)); }
     }
   });
   textoRodeo();
   textoCuanto();
   activar('A');
-  subirPerfil(modo).catch(() => {});
+  addEventListener('hashchange', abrirDireccion);
+  if (!abrirDireccion()) subirPerfil(modo).catch(() => {});
 })();
 </script>
 </body>

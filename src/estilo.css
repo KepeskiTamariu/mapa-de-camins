@@ -154,6 +154,16 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
 .flecha svg { display: block; width: 18px; height: 18px; fill: #fff; stroke: #1b232c; stroke-width: 1.5; stroke-linejoin: round; }
 .yo svg { display: block; width: 34px; height: 34px; fill: #0b6bff; }
 .yo circle { stroke: #fff; stroke-width: 3; }
+#g-progreso + button { margin-top: 0; }
+.g-mas { display: flex; flex-wrap: wrap; gap: 0 6px; margin-left: -5px; }
+.g-mas button { padding: 0 5px; font-size: 15px; }
+.pegar { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 10px 0; border-top: 1px solid var(--linea); }
+.pegar label, .pegar p { grid-column: 1 / -1; margin: 0; font-size: 14px; }
+.pegar input, .nombre input, #enlace-a-mano { width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid #a9b3bd; border-radius: 8px; background: #fff; }
+#t-enlace.error, #t-copiar.error { color: var(--rojo); }
+.nombre { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.enviar { display: flex; gap: 8px; }
+.guardadas strong { overflow-wrap: anywhere; }
 @media (max-width: 759px) {
   .guia { flex: 0 0 auto; max-height: 48dvh; padding: 10px 14px; border: 0; border-top: 1px solid var(--linea); }
   .mandos { bottom: 42px; right: 12px; gap: 6px; }

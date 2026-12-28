@@ -320,3 +320,35 @@ test('fuentes: textos sin prometer de más', () => {
   assert.equal(Servicios.nombre([5, 0, 0, '']), 'Cobijo');
   assert.deepEqual(Servicios.notas([0, 0, 0, 'font', { legal: 0, seca: 1 }]), ['Consta como potable', 'Sin control sanitario', 'Puede estar seca según la época']);
 });
+
+const Enlace = require('../src/enlace.js');
+const paseo = Array.from({ length: 200 }, (_, i) => [41.95 + Math.sin(i / 20) * 0.01, 2.2 + i * 0.0006]);
+const envioDe = (extra = {}) => ({ modo: 'pie', titulo: 'Vic - Tavertet a pie · ñ "ü"', nivel: 3, forma: 'puntos', metros: Seguir.preparar(paseo).total,
+  puntos: [{ p: paseo[0], texto: 'Vic' }, { p: [41.951234, 2.25], texto: '' }, { p: paseo[199], texto: 'Tavertet' }], guia: Enlace.guia(paseo), ...extra });
+test('enlace: ida y vuelta de los datos, corto y dentro de un mensaje', () => {
+  const e = envioDe(), t = 'https://ejemplo.cat/mapa/#' + Enlace.crear(e), r = Enlace.leer(`Mira esta ruta:\n${t}\n¿Vamos?`);
+  assert.ok(t.length < 500, t.length); assert.match(t, /[a-z0-9]$/);
+  assert.equal(r.titulo, e.titulo); assert.equal(r.forma, 'puntos'); assert.deepEqual(r.puntos.map(x => x.texto), ['Vic', '', 'Tavertet']);
+  assert.ok(r.puntos.every((x, i) => Seguir.distancia(x.p, e.puntos[i].p) < 0.2));
+  assert.ok(r.guia.every((p, i) => Seguir.distancia(p, e.guia[i]) < 1.5));
+  const v = Enlace.leer('#' + Enlace.crear(envioDe({ modo: 'bici', forma: 'vuelta', radio: 1800, rumbo: 90, puntos: [{ p: paseo[0], texto: 'Vic' }] })));
+  assert.deepEqual([v.modo, v.forma, v.radio, v.rumbo], ['bici', 'vuelta', 1800, 90]);
+});
+test('enlace: los cortados, cambiados o raros no se abren', () => {
+  const t = '#' + Enlace.crear(envioDe());
+  assert.equal(Enlace.leer('hola'), null); assert.equal(Enlace.leer(''), null);
+  for (const malo of [t.slice(0, -1), t.slice(0, 80), t.replace('1.W', '1.X'), '#r=1.', '#r=1.a.b.c']) assert.ok(Enlace.leer(malo).error, malo);
+  assert.match(Enlace.leer(t.replace('r=1.', 'r=2.')).error, /más nueva/);
+  assert.ok(Enlace.leer('#' + Enlace.crear(envioDe({ puntos: [{ p: [48.8, 2.3], texto: 'París' }, { p: paseo[0], texto: '' }] }))).error);
+});
+test('enlace: reconoce si la ruta calculada es la enviada', () => {
+  const e = envioDe(), ruta = coords => ({ coords, distancia: Seguir.preparar(coords).total });
+  assert.ok(Enlace.misma(ruta(paseo), e));
+  assert.ok(!Enlace.misma(ruta(paseo.slice().reverse()), e));
+  assert.ok(!Enlace.misma(ruta(paseo.map(([a, b], i) => [i > 90 && i < 120 ? a + 0.002 : a, b])), e));
+  const doble = [...paseo, ...paseo.slice(0, -1).reverse()];
+  assert.ok(Enlace.misma(ruta(doble), { metros: Seguir.preparar(doble).total, guia: Enlace.guia(doble) }));
+});
+test('GPX: dice si es a pie o en bici', () => {
+  assert.match(Ruta.gpx({ coords: [[42, 2]], alturas: [100] }, 'x', [], 'bici'), /<name>x<\/name><type>cycling<\/type><trkseg>/);
+});

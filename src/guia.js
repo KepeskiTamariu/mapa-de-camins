@@ -9,7 +9,7 @@ const Guia = app => {
   // En iPhone, la web abierta desde su icono no comparte lo guardado con Safari, y Safari borra lo que no se usa.
   const faltaIcono = esIphone && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
   const grafico = Grafico($('g-grafico'), { alto: 56 });
-  let rutas = [], guardando = null, mensaje = null, viaje = null;
+  let rutas = [], guardando = null, mensaje = null, viaje = null, editando = null;
 
   const crear = (tipo, datos, ...hijos) => { const e = Object.assign(document.createElement(tipo), datos); e.append(...hijos); return e; };
   const boton = (texto, accion, clase = '') => { const b = crear('button', { type: 'button', textContent: texto, className: clase }); b.addEventListener('click', accion); return b; };
@@ -59,28 +59,29 @@ const Guia = app => {
 
   async function guardar(datos) {
     if (guardando) return;
-    const control = new AbortController(), nueva = !rutas.some(r => r.id === datos.id);
+    const control = new AbortController(), antes = rutas.find(r => r.id === datos.id);
     guardando = { id: datos.id, control, texto: 'Preparando…' };
     mensaje = null;
     pintar();
-    const decir = t => { if (guardando) { guardando.texto = t; $('g-progreso').textContent = t; } };
+    const decir = t => { if (guardando) { guardando.texto = t; for (const e of [$('g-progreso'), $('g-progreso-lista')]) if (e) e.textContent = t; } };
     try {
       navigator.storage?.persist?.().catch(() => {});
       await webLista();
       const { completar, ...ruta } = datos;
       if (completar) Object.assign(ruta, await completar());
       // Se apunta desde el principio: así, si se corta, se puede completar después.
-      Object.assign(ruta, { guardada: ruta.guardada || Date.now(), completa: false });
+      Object.assign(ruta, { guardada: antes ? antes.guardada : Date.now(), titulo: antes ? antes.titulo : ruta.titulo, completa: false, sinMapa: false });
       await escribir(ruta);
       const lista = Seguir.baldosas(ruta.coords);
       const { faltan, lleno } = await bajarMapa(lista, control.signal, (n, t) => decir(`Guardando el mapa… ${Math.floor(n / t * 100)} %. No cierres la web.`));
       ruta.completa = !faltan;
+      ruta.titulo = (rutas.find(r => r.id === ruta.id) || ruta).titulo; // por si le han cambiado el nombre mientras tanto
       await escribir(ruta);
       mensaje = { id: ruta.id, mal: !!faltan, texto: lleno ? 'No queda sitio en este aparato. Borra alguna ruta guardada o libera espacio, y pulsa "Completar el mapa".'
         : faltan ? 'Se ha cortado y falta parte del mapa. Con buena conexión, pulsa "Completar el mapa".'
         : 'Guardada. Ya puedes seguirla sin cobertura.' + (ruta.cruces && ruta.zonas ? '' : ' No he podido comprobar todos los cruces de agua y carreteras: puede faltar algún aviso.') + (ruta.servicios ? '' : ' Va sin fuentes ni refugios: no los he podido cargar.') };
     } catch (e) {
-      if (control.signal.aborted) { if (nueva) await quitar(datos.id); }
+      if (control.signal.aborted) { if (!antes) await quitar(datos.id); else if (antes.sinMapa) { await escribir({ ...antes, titulo: (rutas.find(r => r.id === antes.id) || antes).titulo }); await leerRutas(); await limpiarMapas(); } }
       else mensaje = { id: datos.id, mal: true, texto: 'No he podido guardarla. Comprueba tu conexión y vuelve a probar.' };
     }
     guardando = null;
@@ -91,52 +92,96 @@ const Guia = app => {
   async function quitar(id) {
     await (await caches.open(RUTAS)).delete(direccion(id));
     await leerRutas();
-    // Solo se borran los trozos de mapa que no usa ninguna otra ruta.
-    const usados = new Set(rutas.flatMap(r => Seguir.baldosas(r.coords)).map(URL_MAPA)), c = await caches.open(MAPAS);
+    await limpiarMapas();
+  }
+  // Solo se borran los trozos de mapa que no usa ninguna otra ruta.
+  async function limpiarMapas() {
+    const usados = new Set(rutas.filter(r => !r.sinMapa).flatMap(r => Seguir.baldosas(r.coords)).map(URL_MAPA)), c = await caches.open(MAPAS);
     for (const k of await c.keys()) if (!usados.has(k.url)) await c.delete(k);
+  }
+
+  // Guarda solo la ruta, sin el mapa: ocupa muy poco y es al momento.
+  async function guardarSolo(datos) {
+    const { completar, ...ruta } = datos;
+    Object.assign(ruta, { guardada: Date.now(), completa: false, sinMapa: true });
+    try {
+      navigator.storage?.persist?.().catch(() => {});
+      await escribir(ruta);
+      await leerRutas();
+      mensaje = { id: ruta.id, texto: 'Guardada en "Mis rutas". Para seguirla hace falta cobertura, si no guardas también el mapa.' };
+    } catch { mensaje = { id: ruta.id, mal: true, texto: 'No he podido guardarla. Puede que no quede sitio en este aparato.' }; }
+    pintar();
+    // Los avisos de agua y carreteras y las fuentes se añaden cuando están, sin hacer esperar.
+    completar().then(async extra => {
+      const r = rutas.find(x => x.id === ruta.id);
+      if (r && r.sinMapa && !(guardando && guardando.id === r.id)) await escribir(Object.assign(r, extra));
+    }).catch(() => {});
   }
 
   // ---------- Pantalla de guardar ----------
   function pintar() {
-    $('guardadas').hidden = !rutas.length;
-    $('t-guardadas').textContent = `Rutas guardadas (${rutas.length})`;
+    $('t-guardadas').textContent = rutas.length ? `Mis rutas (${rutas.length})` : 'Mis rutas';
+    $('sin-guardadas').hidden = !!rutas.length;
     $('l-guardadas').replaceChildren(...rutas.map(r => {
-      const seguir = boton('Seguir', () => empezar(r), 'principal'), borrar = boton('Borrar', async () => {
+      const ver = boton('Ver', () => { $('guardadas').open = false; app.ver(r); }, 'principal'), seguir = boton('Seguir', () => empezar(r)), borrar = boton('Borrar', async () => {
         if (!borrar.dataset.seguro) { borrar.dataset.seguro = 1; borrar.textContent = '¿Seguro? Borrar'; setTimeout(() => { delete borrar.dataset.seguro; borrar.textContent = 'Borrar'; }, 4000); return; }
         borrar.disabled = true;
         await quitar(r.id);
         if (mensaje && mensaje.id === r.id) mensaje = null;
         pintar();
-      });
-      seguir.setAttribute('aria-label', 'Seguir ' + r.titulo); borrar.setAttribute('aria-label', 'Borrar ' + r.titulo);
+      }, 'texto');
+      ver.setAttribute('aria-label', 'Ver ' + r.titulo); seguir.setAttribute('aria-label', 'Seguir ' + r.titulo); borrar.setAttribute('aria-label', 'Borrar ' + r.titulo);
       borrar.disabled = !!guardando;
-      const fila = crear('div', { className: 'g-botones' }, seguir, borrar);
-      const li = crear('li', {}, crear('strong', { textContent: r.titulo }),
-        crear('small', { textContent: `${dist(r.distancia)} · ${Ruta.tiempoTexto(r.segundos)} · ${Math.round(r.subida)} m de subida · guardada el ${new Date(r.guardada).toLocaleDateString('es', { day: 'numeric', month: 'long' })}` }), fila);
-      if (!r.completa && !(guardando && guardando.id === r.id)) li.append(crear('p', { className: 'nota', textContent: 'Falta parte del mapa.' }), Object.assign(boton('Completar el mapa', () => guardar(r), 'ancho'), { disabled: !!guardando }));
+      const fila = crear('div', { className: 'g-botones' }, ver, seguir), bajando = !!guardando && guardando.id === r.id;
+      const mas = crear('div', { className: 'g-mas' }, boton('Cambiar nombre', () => { editando = { id: r.id, texto: r.titulo }; pintar(); $('nombre-ruta').select(); }, 'texto'),
+        ...(r.completa || bajando || !puede ? [] : [Object.assign(boton(r.sinMapa ? 'Guardar su mapa' : 'Completar el mapa', () => guardar(r), 'texto'), { disabled: !!guardando })]), borrar);
+      const li = crear('li', {}, editando && editando.id === r.id ? cambiarNombre(r) : crear('strong', { textContent: r.titulo }),
+        crear('small', { textContent: `${dist(r.distancia)} · ${Ruta.tiempoTexto(r.segundos)} · ${Math.round(r.subida)} m de subida · guardada el ${new Date(r.guardada).toLocaleDateString('es', { day: 'numeric', month: 'long' })}. ${r.completa ? 'Se puede usar sin cobertura.' : r.sinMapa ? 'Sin mapa guardado: necesita cobertura.' : 'Falta parte del mapa.'}` }), fila, mas);
+      if (bajando) li.append(crear('p', { id: 'g-progreso-lista', className: 'nota', textContent: guardando.texto }), boton('Cancelar', () => guardando && guardando.control.abort(), 'texto'));
+      else if (mensaje && mensaje.id === r.id && mensaje.mal) li.append(crear('p', { className: 'nota', textContent: mensaje.texto }));
       return li;
     }));
 
     const d = app.actual(), id = d && Seguir.clave(d.coords, d.modo), ya = rutas.find(r => r.id === id), esta = guardando && guardando.id === id;
     $('guardar').hidden = !puede || !!(ya && ya.completa) || !!esta;
     $('guardar').disabled = !!guardando;
-    $('guardar').textContent = ya ? 'Completar el mapa' : 'Guardar para usar sin cobertura';
-    $('seguir-actual').hidden = !(ya && ya.completa);
+    $('guardar').textContent = !ya ? 'Guardar para usar sin cobertura' : ya.sinMapa ? 'Guardar también su mapa' : 'Completar el mapa';
+    $('guardar-solo').hidden = !puede || !!ya || !!esta;
+    $('seguir-actual').hidden = !ya || !!esta;
     $('cancelar-guardar').hidden = !esta;
     const m = mensaje && mensaje.id === id ? mensaje : null;
-    $('g-progreso').textContent = !puede ? '' : guardando ? guardando.texto : m ? m.texto : ya && ya.completa ? 'Guardada en este aparato.'
-      : d && !faltaIcono ? `Guarda la ruta y su mapa en este aparato: unos ${mb(Seguir.bytes(Seguir.baldosas(d.coords)))}. Mejor con wifi.` : '';
+    $('g-progreso').textContent = !puede ? '' : guardando ? guardando.texto : m ? m.texto : ya && ya.completa ? 'Guardada en este aparato, con su mapa.'
+      : d && !faltaIcono ? `${ya ? 'Guardada en "Mis rutas". Con' : 'Para usarla sin cobertura se guarda también'} el mapa${ya ? ' ocupa' : ':'} unos ${mb(Seguir.bytes(Seguir.baldosas(d.coords)))}. Mejor con wifi.` : '';
     $('g-progreso').classList.toggle('error', !!(m && m.mal));
   }
 
-  function pulsarGuardar() {
+  function cambiarNombre(r) {
+    const campo = crear('input', { id: 'nombre-ruta', type: 'text', maxLength: 80, value: editando.texto, enterKeyHint: 'done' });
+    campo.setAttribute('aria-label', 'Nombre de la ruta');
+    campo.addEventListener('input', () => { editando.texto = campo.value; });
+    campo.addEventListener('keydown', e => { if (e.key === 'Escape') { editando = null; pintar(); } });
+    const f = crear('form', { className: 'nombre' }, campo, crear('button', { type: 'submit', textContent: 'Guardar' }));
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const nuevo = campo.value.trim();
+      editando = null;
+      // Si se está guardando su mapa, el nombre se escribe también al acabar.
+      if (nuevo) { r.titulo = nuevo; await escribir(r).catch(() => {}); }
+      app.repintar(); pintar();
+    });
+    return f;
+  }
+
+  function pulsarGuardar(conMapa) {
     if (faltaIcono) {
       $('instalar').open = true;
       $('instalar').scrollIntoView({ block: 'start' });
       return;
     }
     const d = app.actual();
-    if (d) guardar({ ...d, id: Seguir.clave(d.coords, d.modo) });
+    if (!d) return;
+    const id = Seguir.clave(d.coords, d.modo);
+    if (conMapa) guardar({ ...d, id }); else guardarSolo({ ...d, id });
   }
 
   // ---------- Seguir ----------
@@ -304,14 +349,15 @@ const Guia = app => {
   document.addEventListener('visibilitychange', () => { if (viaje && document.visibilityState === 'visible') vigilar(); });
   new ResizeObserver(() => { if (viaje) mapa.invalidateSize({ animate: false }); }).observe($('mapa'));
 
-  $('guardar').addEventListener('click', pulsarGuardar);
+  $('guardar').addEventListener('click', () => pulsarGuardar(true));
+  $('guardar-solo').addEventListener('click', () => pulsarGuardar(false));
   $('cancelar-guardar').addEventListener('click', () => guardando && guardando.control.abort());
   $('seguir-actual').addEventListener('click', () => { const d = app.actual(), r = d && rutas.find(x => x.id === Seguir.clave(d.coords, d.modo)); if (r) empezar(r); });
   $('instalar').hidden = !puede || !faltaIcono;
 
   const conexion = () => {
     $('sin-red').hidden = navigator.onLine;
-    $('sin-red').textContent = rutas.length ? 'No hay conexión. Puedes seguir tus rutas guardadas.' : 'No hay conexión, y no hay rutas guardadas en este aparato.';
+    $('sin-red').textContent = rutas.some(r => r.completa) ? 'No hay conexión. Puedes seguir las rutas que guardaste con su mapa.' : 'No hay conexión, y no hay rutas guardadas con su mapa en este aparato.';
     if (!navigator.onLine && rutas.length) $('guardadas').open = true;
   };
   addEventListener('online', conexion); addEventListener('offline', conexion);
@@ -324,10 +370,10 @@ const Guia = app => {
       let r = null;
       try { r = JSON.parse(localStorage.getItem(RECUERDO)); } catch { /* nada que retomar */ }
       const ruta = r && Date.now() - r.hora < 12 * 3600e3 && rutas.find(x => x.id === r.id);
-      if (ruta) empezar(ruta, r.avance == null ? null : { avance: r.avance, hora: r.hora });
+      if (ruta && !app.hayEnlace()) empezar(ruta, r.avance == null ? null : { avance: r.avance, hora: r.hora });
     }
     conexion(); pintar();
   })();
 
-  return { pintar, activa: () => !!viaje };
+  return { pintar, activa: () => !!viaje, titulo: id => (rutas.find(r => r.id === id) || {}).titulo };
 };
