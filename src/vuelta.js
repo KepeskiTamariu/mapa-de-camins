@@ -1,6 +1,6 @@
 // Rutas circulares: decide qué pedir a BRouter y qué vueltas enseñar. Sin mapa ni red, para poder probarlo aparte.
 const Vuelta = (Ruta => {
-  const MAX_PETICIONES = 10;
+  const MAX_PETICIONES = 16, SUFICIENTES = 10;
   const NOMBRES = ['Fácil', 'Media', 'Difícil'];
 
   // objetivo: { tipo: 'tiempo' (horas) | 'km', valor }.
@@ -136,9 +136,11 @@ const Vuelta = (Ruta => {
       // Lo que ha salido en los otros rumbos dice si aquí los caminos dan más o menos vuelta.
       const razones = conRuta.map(h => h.radio * meta(objetivo) / medida(h.ruta, objetivo)).sort((a, b) => a - b);
       const media = razones.length ? razones[razones.length >> 1] : inicial;
-      return limpio(rumbo, Math.max(inicial * 0.35, Math.min(inicial * 1.8, media)));
+      return limpio(rumbo, Math.max(inicial * 0.35, Math.min(inicial * 1.3, media)));
     }
     const { rutas, exactas } = elegir(hechas, objetivo, modo);
+    // Se sigue más allá de lo normal solo donde cuesta encontrar algo que encaje.
+    if (hechas.length >= SUFICIENTES && exactas && rutas.length > 1) return null;
     const niveles = exactas ? rutas.map(r => dificultad(r, modo).nivel) : [];
     // Con tres vueltas buenas basta, pero si son de la misma dificultad se busca un poco más.
     if (exactas && rutas.length === 3 && (new Set(niveles).size > 1 || hechas.length >= 7)) return null;
@@ -146,7 +148,7 @@ const Vuelta = (Ruta => {
     for (const rumbo of new Set(hechas.map(h => h.rumbo))) {
       const suyas = hechas.filter(h => h.rumbo === rumbo), ultima = suyas[suyas.length - 1];
       // Si ya dio la medida pedida pero repite camino, cambiar el tamaño no lo arregla: se gira más abajo.
-      if (suyas.length >= 3 || suyas.some(h => h.ruta && cabe(h.ruta, objetivo))) continue;
+      if (suyas.length >= (exactas ? 3 : 4) || suyas.some(h => h.ruta && cabe(h.ruta, objetivo))) continue;
       const con = suyas.filter(h => h.ruta).sort((a, b) => error(a.ruta, objetivo) - error(b.ruta, objetivo))[0];
       if (!con) { pendientes.push({ rumbo, radio: ultima.radio * 0.7, orden: 3 }); continue; }
       // En sitios con riscos, un poco más de radio puede doblar la vuelta: si ya hay una corta y una larga, se prueba en medio.
@@ -158,14 +160,12 @@ const Vuelta = (Ruta => {
       pendientes.push({ rumbo, radio: probado ? base * (suyas.length % 2 ? 0.85 : 1.15) : base,
         orden: error(con.ruta, objetivo) + (niveles.includes(dificultad(con.ruta, modo).nivel) ? 1 : 0) + suyas.length * 0.3 });
     }
-    if (!pendientes.length) {
-      // Todos los rumbos han dado algo, pero parecido: se prueba en medio.
-      for (const d of [45, 225, 135, 315]) if (!hechas.some(h => h.rumbo === (d + giro) % 360)) {
-        const b = conRuta[conRuta.length - 1];
-        return b ? limpio((d + giro) % 360, b.radio * Math.max(0.35, Math.min(2.5, meta(objetivo) / medida(b.ruta, objetivo)))) : null;
-      }
-      return null;
-    }
+    // Antes de repetir un rumbo se prueban los intermedios: cambiar de rumbo suele rendir más que insistir.
+    const nuevo = [45, 225, 135, 315].map(d => (d + giro) % 360).find(d => !hechas.some(h => h.rumbo === d));
+    const cerca = conRuta.slice().sort((a, b) => error(a.ruta, objetivo) - error(b.ruta, objetivo))[0];
+    if (nuevo !== undefined && cerca)
+      pendientes.push({ rumbo: nuevo, radio: cerca.radio * Math.max(0.5, Math.min(2, meta(objetivo) / medida(cerca.ruta, objetivo))), orden: -1 });
+    if (!pendientes.length) return null;
     const p = pendientes.sort((a, b) => a.orden - b.orden)[0];
     return limpio(p.rumbo, p.radio);
   }
