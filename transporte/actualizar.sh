@@ -2,7 +2,7 @@
 # Baja los horarios oficiales y rehace los archivos de esta carpeta. Si algo falla, no toca lo que había.
 set -euo pipefail
 aqui=$(cd "$(dirname "$0")" && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-baja() { curl -fsSL --retry 3 --max-time 300 -o "$tmp/$1" "$2"; }
+baja() { curl -fsSL --retry 5 --retry-delay 45 --retry-all-errors --connect-timeout 30 --max-time 300 -o "$tmp/$1" "$2"; }
 baja bus.zip https://analisi.transparenciacatalunya.cat/download/bca2-b4i3
 baja cer.zip https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip
 baja md.zip https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip
