@@ -96,10 +96,14 @@ button:disabled { opacity: .5; cursor: wait; }
 .pt-usar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .pt-usar button { flex: 1 1 auto; background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 650; }
 .pt-titulo { font-weight: 650; }
-#transporte, #servicios { margin-top: 10px; }
-#servicios summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
+#transporte, #servicios, #senderos { margin-top: 10px; }
+#servicios summary small, #senderos summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
 #transporte h3, #servicios h3 { margin: 12px 0 2px; font-size: 15px; }
-#transporte .revisar button, #servicios .revisar button { background: none; }
+#transporte .revisar button, #servicios .revisar button, #senderos .revisar button { background: none; }
+.rotulo span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: 1px 6px; border: 2px solid #fff; border-radius: 5px; background: #20262e; color: #fff; font: 700 12px/1.4 system-ui, sans-serif; box-shadow: 0 1px 3px #0006; }
+.rotulo.gr span { background: #b3001b; }
+.rotulo.pr span { background: #ffd84d; color: #20262e; }
+.rotulo.verde span { background: #14804a; }
 .perfil p { margin: 4px 0; }
 .p-grafico { margin: 6px 0 2px; border-radius: 6px; }
 .p-grafico svg { display: block; font: 12px system-ui, sans-serif; fill: var(--suave); }
@@ -114,7 +118,7 @@ button:disabled { opacity: .5; cursor: wait; }
 .p-leyenda { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--suave); }
 .p-leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
 .p-leyenda b { flex-basis: 100%; font-weight: 600; }
-#g-subida:empty, #g-agua:empty { display: none; }
+#g-subida:empty, #g-agua:empty, #g-sendero:empty { display: none; }
 .barra { display: flex; height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; }
 .barra i { flex: 0 0 0; }
 .raya.discontinua { background: repeating-linear-gradient(90deg, #7a1fa2 0 7px, #0000 7px 10px); }

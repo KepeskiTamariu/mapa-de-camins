@@ -140,7 +140,7 @@
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); foco = null; $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); if (senales) senales.olvidar(); foco = null; $('resultado').hidden = true; }
 
   function pedir() {
     abierta = null;
@@ -348,6 +348,8 @@
       poner('o-carretera', dist(x.ruta.carretera) + ' de carretera');
       const extra = rapida ? x.ruta.segundos - rapida.segundos : 0;
       poner('o-datos', `${Ruta.tiempoTexto(x.ruta.segundos)}${extra >= 150 ? ' (+' + Ruta.tiempoTexto(extra) + ')' : ''} · ${dist(x.ruta.distancia)} · ${Math.round(x.ruta.subida)} m de subida${x.ruta.confianza[0] >= 100 ? ' · ' + dist(x.ruta.confianza[0]) + ' de confianza baja' : ''}`);
+      const senal = Ruta.senalizados(x.ruta, modo);
+      if (senal >= 100) poner('o-datos', `${dist(senal)} por caminos señalizados`);
       if (circular) {
         const rep = Vuelta.repetido(x.ruta), { motivos } = Vuelta.dificultad(x.ruta, modo);
         poner('o-datos', `${mayuscula(motivos.join(' y '))} · ${rep >= 100 ? 'repite ' + dist(rep) + ' de camino' : 'casi sin repetir camino'}`);
@@ -386,6 +388,7 @@
     });
     paradas.pintar();
     fuentes.pintar();
+    senales.pintar();
     pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
@@ -403,7 +406,7 @@
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let guia = null, paradas = null, fuentes = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let guia = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -579,8 +582,8 @@
   function verGuardada(r) {
     const envio = { modo: r.modo, titulo: r.titulo, nivel: 3, forma: 'guia', metros: r.distancia, puntos: r.puntos.map(x => ({ p: x.p, texto: x.texto || '' })), guia: Enlace.guia(r.coords) };
     // Las guardadas antes de poder volver a verlas no traen el detalle: se calculan otra vez.
-    const { coords, alturas, tramos, distancia, subida, segundos, perfil, cruces, zonas, servicios } = r;
-    const ruta = r.detalle && { coords, alturas, tramos, distancia, subida, segundos, perfil, ...r.detalle, cruces, zonas, servicios, analizada: !!(cruces && zonas) };
+    const { coords, alturas, tramos, distancia, subida, segundos, perfil, cruces, zonas, servicios, senderos } = r;
+    const ruta = r.detalle && { coords, alturas, tramos, distancia, subida, segundos, perfil, ...r.detalle, cruces, zonas, servicios, senderos, analizada: !!(cruces && zonas) };
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     abrir({ envio, titulo: r.titulo, origen: 'guardada', ruta });
   }
@@ -732,6 +735,8 @@
         const caja = document.createElement('div');
         caja.append(Object.assign(document.createElement('strong'), { textContent: `Confianza ${CONFIANZA[p.nivel].nombre}` }),
           Object.assign(document.createElement('p'), { textContent: p.motivo + '.' }));
+        const linea = Seguir.preparar(ruta.coords), t = senales.en(ruta, Seguir.ubicar(linea, [e.latlng.lat, e.latlng.lng]).avance * ruta.distancia / (linea.total || 1));
+        if (t) caja.append(Object.assign(document.createElement('p'), { textContent: `Aquí vas por: ${[t.nombre, ...t.tambien.slice(0, 2)].join(', ')}.` }));
         L.popup({ maxWidth: 240 }).setLatLng(e.latlng).setContent(caja).openOn(mapa);
       }).addTo(capa);
     for (const p of puestos()) {
@@ -936,9 +941,18 @@
     },
     alCargar() { if (dibujada) pintar(); }
   });
+  senales = Senales({
+    mapa, actual: () => dibujada, modo: () => modo,
+    mirar(t) {
+      foco = { puntos: sitiosDe(dibujada).trozo(t.inicio, t.inicio + t.metros) };
+      ponerFoto(false);
+      mapa.fitBounds(L.latLngBounds(foco.puntos), { maxZoom: 17, padding: [50, 50] });
+    },
+    alCargar() { if (dibujada) pintar(); }
+  });
   guia = Guia({
     ver: verGuardada, repintar() { if (dibujada && !guia.activa()) pintar(); }, hayEnlace: () => { const e = Enlace.leer(location.hash); return !!e && !e.error; },
-    mapa, fuentes, colores: COLOR, pin: pinDe,
+    mapa, fuentes, senales, colores: COLOR, pin: pinDe,
     // La ruta que se está mirando, con lo justo para guardarla.
     actual() {
       const r = dibujada;
@@ -946,7 +960,7 @@
       const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: titulo(), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
       const { metros, trechos, partes, confianza, desmontar, tunel, carretera, nivel, extra, vuelta, guiada } = r;
       datos.detalle = { metros, trechos, partes, confianza, desmontar, tunel, carretera, nivel, extra, vuelta, guiada };
-      datos.completar = async () => { await Promise.all([analizar(r), fuentes.deRuta(r).catch(() => {})]); return { cruces: r.cruces, zonas: r.zonas, servicios: r.servicios }; };
+      datos.completar = async () => { await Promise.all([analizar(r), fuentes.deRuta(r).catch(() => {}), senales.deRuta(r, datos.modo).catch(() => {})]); return { cruces: r.cruces, zonas: r.zonas, servicios: r.servicios, senderos: r.senderos }; };
       return datos;
     },
     // Quita o devuelve al mapa lo que se estaba planificando.
@@ -955,7 +969,7 @@
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
-      paradas.ocultar(si); fuentes.ocultar(si);
+      paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si);
       $('aviso-mapa').hidden = true;
       if (!si && pendiente) { const x = pendiente; pendiente = null; setTimeout(() => abrir(x)); }
     }

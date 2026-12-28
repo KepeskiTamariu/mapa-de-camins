@@ -10,7 +10,7 @@ import collections, json, math, os, re, sys
 import osmium
 
 PIE, BICI = {'hiking', 'foot', 'walking'}, {'bicycle', 'mtb'}
-VERDE = re.compile(r'\bv[ií]a (verda|verde)\b|\bcarrilet\b', re.I)
+VERDE = re.compile(r'\bv[ií]a (verda|verde)\b|^(el|ruta del) carrilet\b', re.I)
 SIN_USO = {'proposed', 'abandoned', 'disused', 'removed', 'razed', 'construction'}
 TOLERANCIA = 3  # metros que puede apartarse el trazado simplificado
 KY = 111195
@@ -26,6 +26,9 @@ def descripcion(t):
     if t.get('type') not in ('route', 'superroute') or t.get('state') in SIN_USO or not clases & (PIE | BICI):
         return None
     nombre = limpio(t.get('name:ca') or t.get('name'))
+    # Los puertos del reto CIMA son subidas por carretera, no rutas con señales.
+    if t.get('ref', '').startswith('CIMA'):
+        return None
     tipo = 'verde' if VERDE.search(nombre) else 'pie' if clases & PIE else 'bici'
     red = re.fullmatch(r'([inrl])[wc]n', t.get('network', ''))
     return [tipo, red[1] if red else '', limpio(t.get('ref'), 30), nombre]

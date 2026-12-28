@@ -223,6 +223,7 @@ const Guia = app => {
     $('g-barra').style.width = '0'; $('g-proximo').textContent = '';
     $('g-subida').textContent = subidaDesde(0);
     $('g-agua').textContent = aguaDesde(0);
+    ponerSenderos();
     $('g-centrar').hidden = true;
     recordar({ id: ruta.id, avance: antes ? antes.avance : null, hora: Date.now() });
     vigilar();
@@ -235,6 +236,18 @@ const Guia = app => {
     if (navigator.onLine) app.fuentes.deRuta(r).then(() => {
       if (rutas.some(x => x.id === r.id)) escribir(r).catch(() => {});
       if (viaje === v) { ponerServicios(); $('g-agua').textContent = aguaDesde(v.avance || 0); }
+    }).catch(() => {});
+  }
+  // Lo mismo con las rutas señalizadas. Las guardadas sin el detalle de los tramos no lo pueden saber.
+  function ponerSenderos() {
+    const v = viaje, r = v.ruta, trechos = r.trechos || r.detalle && r.detalle.trechos;
+    $('g-sendero').textContent = v.avance == null ? '' : app.senales.frase(r, v.avance);
+    if (r.senderos) return app.senales.rotulos(r, v.capas);
+    if (!navigator.onLine || !trechos) return;
+    app.senales.deRuta({ coords: r.coords, trechos }, r.modo).then(s => {
+      r.senderos = s;
+      if (rutas.some(x => x.id === r.id)) escribir(r).catch(() => {});
+      if (viaje === v) ponerSenderos();
     }).catch(() => {});
   }
   // La próxima agua potable y el próximo refugio, a partir de los metros recorridos.
@@ -306,11 +319,12 @@ const Guia = app => {
       grafico.marcar(d);
       $('g-subida').textContent = subidaDesde(d);
       $('g-agua').textContent = aguaDesde(viaje.avance = d);
+      $('g-sendero').textContent = app.senales.frase(ruta, d);
       $('g-barra').style.width = parte * 100 + '%';
       const x = viaje.avisos.find(a => a.km > u.avance + 5);
       $('g-proximo').textContent = x ? `En ${dist(x.km - u.avance)}: ${x.texto}${x.nombre ? ' (' + x.nombre + ')' : ''}.` : '';
     } else {
-      $('g-proximo').textContent = '';
+      $('g-proximo').textContent = $('g-sendero').textContent = '';
       if (s === 'imprecisa') estado('Todavía no sé bien dónde estás.', `El error puede ser de ${dist(accuracy)}. Espera un poco a cielo abierto.${accuracy > 1000 && esIphone ? ' Comprueba que la localización exacta está activada en los ajustes.' : ''}`);
       else if (s === 'fuera') estado(`Estás fuera de la ruta, a ${dist(u.metros)}.`, 'La línea de puntos marca lo más cercano en línea recta, no un camino.', 'mal');
       else estado(`La ruta está a ${dist(u.metros)} de aquí.`, 'Cuando te acerques, verás por dónde vas.');

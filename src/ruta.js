@@ -50,20 +50,23 @@ const Ruta = (() => {
       if (en(t.smoothness, 'horrible|very_horrible|impassable')) return true;
       return !PERMITIDO.test(t.bicycle || '') && !t['mtb:scale'];
     }
-    if (['iwn', 'nwn', 'rwn', 'lwn'].some(r => t['route_hiking_' + r] === 'yes')) return false;
+    if (enRuta(t, modo)) return false;
     return !t.surface && !t.sac_scale && !t.trail_visibility;
   }
 
   const FIRME_BUENO = /^(asphalt|paved|concrete|paving_stones|compacted|fine_gravel|gravel|sett)$/;
-  const RUTA_BICI = ['bicycle_icn', 'bicycle_ncn', 'bicycle_rcn', 'bicycle_lcn', 'bicycle_mtb', 'mtb_', 'mtb_lcn', 'mtb_mtb', 'mtb_ncn', 'mtb_rcn'];
-  const RUTA_PIE = ['hiking_iwn', 'hiking_nwn', 'hiking_rwn', 'hiking_lwn'];
+  const BICI = ['bicycle_icn', 'bicycle_ncn', 'bicycle_rcn', 'bicycle_lcn', 'bicycle_'];
+  const RUTA_BICI = [...BICI, 'bicycle_mtb', 'mtb_', 'mtb_lcn', 'mtb_mtb', 'mtb_ncn', 'mtb_rcn'];
+  // A pie también valen las de bici, porque ahí están las vías verdes.
+  const RUTA_PIE = ['hiking_iwn', 'hiking_nwn', 'hiking_rwn', 'hiking_lwn', 'hiking_', 'foot_nwn', 'foot_rwn', 'foot_lwn', 'foot_', ...BICI];
+  const enRuta = (t, modo) => (modo === 'bici' ? RUTA_BICI : RUTA_PIE).some(r => t['route_' + r] === 'yes');
   const BARRERA = /^(gate|lift_gate|swing_gate|chain|door|fence|yes|debris|log|fallen_tree|rope|barrier|bar)$/;
 
   // Cuánto se puede fiar uno de poder pasar por aquí: 2 alta, 1 media, 0 baja.
   // Sin datos es siempre baja. Se guarda el motivo para enseñarlo.
   function confianza(t, nodo = {}, modo = 'pie') {
     const h = t.highway || '';
-    const senal = (modo === 'bici' ? RUTA_BICI : RUTA_PIE).some(r => t['route_' + r] === 'yes');
+    const senal = enRuta(t, modo);
     const permiso = PERMITIDO.test((modo === 'bici' ? t.bicycle : t.foot) || '');
     const ruta = modo === 'bici' ? 'ruta de bici señalizada' : 'ruta señalizada';
     let nivel, motivo;
@@ -106,6 +109,9 @@ const Ruta = (() => {
     if (BARRERA.test(nodo.barrier || '') && !pasoLibre) rebaja('Hay una puerta o barrera que podría estar cerrada');
     return { nivel, motivo };
   }
+
+  // Metros fuera de la carretera por alguna ruta señalizada (GR, PR, vía verde...).
+  const senalizados = (r, modo = 'pie') => r.trechos.reduce((a, t) => a + (t.tipo !== 'tranquila' && t.tipo !== 'trafico' && t.etiquetas && enRuta(t.etiquetas, modo) ? t.metros : 0), 0);
 
   const vado = t => /^(yes|stepping_stones)$/.test(t.ford || '') && t.ford;
 
@@ -308,6 +314,6 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, bajada, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
+  return { etiquetas, senalizados, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, bajada, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;

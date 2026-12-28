@@ -13,7 +13,12 @@ assign validForFoot 1
 assign turnInstructionMode 0
 assign downhillcost 0
 assign downhillcutoff 1.5
-assign uphillcost 7
+# Ventaja de los caminos senalizados (GR, PR, vias verdes...). BRouter no admite costes por debajo de 1:
+# se encarece todo lo demas por igual, carreteras y subidas incluidas, y asi la carretera no gana terreno.
+# La rapida no la usa, porque es la referencia de tiempo.
+assign ventaja = if equal nivel 0 then 1 else 1.2
+
+assign uphillcost = multiply 7 ventaja
 assign uphillcutoff 1.5
 
 ---context:way
@@ -31,12 +36,19 @@ assign toohard
      highway=via_ferrata
 
 assign markedroute
-  or route_hiking_iwn=yes or route_hiking_nwn=yes or route_hiking_rwn=yes route_hiking_lwn=yes
+  or route_hiking_iwn=yes or route_hiking_nwn=yes or route_hiking_rwn=yes or route_hiking_lwn=yes or route_hiking_=yes
+  or route_foot_nwn=yes or route_foot_rwn=yes or route_foot_lwn=yes route_foot_=yes
+
+# Rutas de bici senalizadas. Las vias verdes estan aqui.
+assign rutabici
+  or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes or route_bicycle_lcn=yes route_bicycle_=yes
+
+assign senalizada or markedroute rutabici
 
 # Un sendero es dudoso si se ve mal, o si no hay ningun dato y no es ruta senalizada.
 assign doubtful
   if trail_visibility=bad|horrible|no then true
-  else if markedroute then false
+  else if senalizada then false
   else and surface= and sac_scale= trail_visibility=
 
 # Solo para que BRouter devuelva estos datos junto a la ruta.
@@ -44,7 +56,7 @@ assign info or bridge= or tunnel= or informal= or tracktype= or smoothness= or f
 
 # Pista sin ningun dato de estado ni senalizacion.
 assign sindatos
-  if markedroute then false
+  if senalizada then false
   else and tracktype= and surface= smoothness=
 
 # Coste de cada via segun el nivel. Un sendero dudoso siempre cuesta mas que una carretera tranquila.
@@ -61,7 +73,7 @@ assign cprimaria
 assign ccalle
   if equal nivel 0 then 1.0 else if equal nivel 1 then 1.15 else if equal nivel 2 then 1.4 else 1.8
 
-assign costfactor
+assign costebase
   if denied then 10000
   else if toohard then 10000
   else if motorroad=yes then 10000
@@ -76,6 +88,17 @@ assign costfactor
   else if highway=secondary|secondary_link then csecundaria
   else if highway=primary|primary_link then cprimaria
   else 10000
+
+# Solo cuenta fuera de la carretera y en caminos que no sean dudosos: una ruta senalizada que va por carretera no gana nada.
+assign conventaja
+  and highway=path|track|footway|bridleway|steps|cycleway|pedestrian
+  and not doubtful
+  senalizada
+
+assign costfactor
+  if greater costebase 9999 then 10000
+  else if conventaja then costebase
+  else multiply costebase ventaja
 
 ---context:node
 assign nodedenied

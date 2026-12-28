@@ -13,7 +13,10 @@ assign validForBikes 1
 assign turnInstructionMode 0
 assign downhillcost 0
 assign downhillcutoff 1.5
-assign uphillcost 20
+# Ventaja de las rutas de bici senalizadas y vias verdes, explicada en pie.brf.
+assign ventaja = if equal nivel 0 then 1 else 1.2
+
+assign uphillcost = multiply 20 ventaja
 assign uphillcutoff 1.5
 
 # Para calcular el tiempo: ritmo tranquilo y firme con roce.
@@ -57,7 +60,7 @@ assign doubtful
   else false
 
 assign rutabici
-  or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes or route_bicycle_lcn=yes
+  or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes or route_bicycle_lcn=yes or route_bicycle_=yes
   or route_bicycle_mtb=yes or route_mtb_=yes or route_mtb_lcn=yes or route_mtb_mtb=yes or route_mtb_ncn=yes route_mtb_rcn=yes
 
 assign info or bridge= or tunnel= or informal= or tracktype= or smoothness= or ford= or motorroad= or estimated_traffic_class= surface=
@@ -85,7 +88,7 @@ assign cprimaria
 assign ccalle
   if equal nivel 0 then 1.0 else if equal nivel 1 then 1.2 else if equal nivel 2 then 1.5 else 2
 
-assign costfactor
+assign costebase
   if denied then 10000
   else if toohard then 10000
   else if wrongway then 10000
@@ -102,6 +105,16 @@ assign costfactor
   else if highway=secondary|secondary_link then csecundaria
   else if highway=primary|primary_link then cprimaria
   else 10000
+
+assign conventaja
+  and highway=path|track|footway|bridleway|cycleway|pedestrian
+  and not doubtful
+  rutabici
+
+assign costfactor
+  if greater costebase 9999 then 10000
+  else if conventaja then costebase
+  else multiply costebase ventaja
 
 ---context:node
 assign nodedenied

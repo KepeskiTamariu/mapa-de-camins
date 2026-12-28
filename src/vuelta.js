@@ -114,14 +114,15 @@ const Vuelta = (Ruta => {
   const util = r => r && !r.prohibida && repetido(r) <= r.distancia * 0.25;
   const distinta = (r, lista) => lista.every(x => Math.min(Ruta.compartido(r, x), Ruta.compartido(x, r)) < 0.6);
   // Menos es mejor: poco que repetir, poca carretera, pocos caminos dudosos y cerca de lo pedido.
-  const nota = (r, o) => error(r, o) + 1.5 * repetido(r) / r.distancia + Ruta.peso(r) / r.distancia;
+  // Lo señalizado solo desempata: pesa veinte veces menos que la carretera.
+  const nota = (r, o, modo) => error(r, o) + 1.5 * repetido(r) / r.distancia + (Ruta.peso(r) - 0.05 * Ruta.senalizados(r, modo)) / r.distancia;
 
   // hechas: [{ rumbo, radio, ruta }] (ruta null si falló). Devuelve hasta 3, de más suave a más dura.
   function elegir(hechas, objetivo, modo = 'pie') {
     const buenas = hechas.map(h => h.ruta).filter(util);
     let lista = buenas.filter(r => cabe(r, objetivo)), exactas = true;
     if (!lista.length) { exactas = false; lista = buenas.filter(r => cabe(r, objetivo, MARGEN_AMPLIO)); }
-    lista.sort((a, b) => nota(a, objetivo) - nota(b, objetivo));
+    lista.sort((a, b) => nota(a, objetivo, modo) - nota(b, objetivo, modo));
     const sel = [], nivel = r => dificultad(r, modo).nivel;
     for (const n of [0, 1, 2]) { const r = lista.find(x => nivel(x) === n && distinta(x, sel)); if (r) sel.push(r); }
     for (const r of lista) if (sel.length < 3 && !sel.includes(r) && distinta(r, sel)) sel.push(r);

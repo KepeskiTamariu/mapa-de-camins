@@ -352,3 +352,30 @@ test('enlace: reconoce si la ruta calculada es la enviada', () => {
 test('GPX: dice si es a pie o en bici', () => {
   assert.match(Ruta.gpx({ coords: [[42, 2]], alturas: [100] }, 'x', [], 'bici'), /<name>x<\/name><type>cycling<\/type><trkseg>/);
 });
+
+const Senderos = require('../src/senderos.js');
+// Recorrido recto hacia el este; 0,001 grados de longitud son unos 83 m a esta latitud.
+const linea = (a, b, lat = 4200000) => [lat, 200000 + a, 0, b - a];
+const paseoRecto = (tipo = 'camino', n = 40) => { const puntos = Array.from({ length: n + 1 }, (_, i) => [42, 2 + i * 0.001]); return { coords: puntos, trechos: [{ puntos, metros: Seguir.preparar(puntos).total, tipo }] }; };
+const GR = ['pie', 'n', 'GR-3', 'Sender Central'], PR = ['pie', 'r', 'PR C-40', 'x'], VV = ['verde', 'r', '1', 'Via Verda'], BI = ['bici', 'l', '5', 'Sant Grau'];
+test('senderos: siglas claras, y el nombre cuando el número no dice nada', () => {
+  assert.deepEqual([GR, PR, VV, ['pie', 'l', 'SL-C 51', 'y'], ['pie', 'n', 'GR 151', '']].map(r => Senderos.describir(r).corto), ['GR 3', 'PR-C 40', 'Via Verda', 'SL-C 51', 'GR 151']);
+});
+test('senderos: dice por cuál se va, salta huecos cortos y deja los cruces', () => {
+  const datos = [{ rutas: [GR, PR], lineas: [[[0], linea(0, 1000)], [[0], linea(1100, 2000)], [[1], linea(1500, 3500)], [[1], [4199900, 200500, 200, 0]]] }];
+  const { tramos } = Senderos.enRuta(datos, paseoRecto());
+  assert.deepEqual(tramos.map(t => [t.nombre, Math.round(t.inicio / 100), Math.round(t.metros / 100)]), [['GR 3', 0, 17], ['PR-C 40', 17, 12]]);
+  assert.equal(Senderos.en({ tramos }, 100).nombre, 'GR 3'); assert.equal(Senderos.proximo({ tramos }, 100).nombre, 'PR-C 40'); assert.equal(Senderos.en({ tramos }, 3200), null);
+});
+test('senderos: uno paralelo a 30 m no cuenta, y las rutas de bici por carretera no salen a pie', () => {
+  assert.deepEqual(Senderos.enRuta([{ rutas: [GR], lineas: [[[0], linea(0, 4000, 4200027)]] }], paseoRecto()).tramos, []);
+  const bici = [{ rutas: [BI], lineas: [[[0], linea(0, 4000)]] }];
+  assert.equal(Senderos.enRuta(bici, paseoRecto('trafico')).tramos.length, 0);
+  assert.equal(Senderos.enRuta(bici, paseoRecto('trafico'), 'bici').tramos.length, 1);
+  assert.deepEqual(Senderos.enRuta([{ rutas: [GR], lineas: [[[0], linea(0, 4000)]] }], paseoRecto(), 'bici'), { tramos: [], otras: ['GR 3'] });
+});
+test('senderos: la carretera no cuenta como camino señalizado', () => {
+  const t = (tipo, etiquetas) => ({ tipo, metros: 100, etiquetas });
+  const r = { trechos: [t('camino', { route_hiking_nwn: 'yes' }), t('trafico', { route_hiking_nwn: 'yes' }), t('camino', { route_bicycle_rcn: 'yes' }), t('camino', {})] };
+  assert.equal(Ruta.senalizados(r), 200); assert.equal(Ruta.senalizados(r, 'bici'), 100);
+});

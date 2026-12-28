@@ -773,10 +773,14 @@ button:disabled { opacity: .5; cursor: wait; }
 .pt-usar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .pt-usar button { flex: 1 1 auto; background: var(--azul); border-color: var(--azul); color: #fff; font-weight: 650; }
 .pt-titulo { font-weight: 650; }
-#transporte, #servicios { margin-top: 10px; }
-#servicios summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
+#transporte, #servicios, #senderos { margin-top: 10px; }
+#servicios summary small, #senderos summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
 #transporte h3, #servicios h3 { margin: 12px 0 2px; font-size: 15px; }
-#transporte .revisar button, #servicios .revisar button { background: none; }
+#transporte .revisar button, #servicios .revisar button, #senderos .revisar button { background: none; }
+.rotulo span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: 1px 6px; border: 2px solid #fff; border-radius: 5px; background: #20262e; color: #fff; font: 700 12px/1.4 system-ui, sans-serif; box-shadow: 0 1px 3px #0006; }
+.rotulo.gr span { background: #b3001b; }
+.rotulo.pr span { background: #ffd84d; color: #20262e; }
+.rotulo.verde span { background: #14804a; }
 .perfil p { margin: 4px 0; }
 .p-grafico { margin: 6px 0 2px; border-radius: 6px; }
 .p-grafico svg { display: block; font: 12px system-ui, sans-serif; fill: var(--suave); }
@@ -791,7 +795,7 @@ button:disabled { opacity: .5; cursor: wait; }
 .p-leyenda { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--suave); }
 .p-leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
 .p-leyenda b { flex-basis: 100%; font-weight: 600; }
-#g-subida:empty, #g-agua:empty { display: none; }
+#g-subida:empty, #g-agua:empty, #g-sendero:empty { display: none; }
 .barra { display: flex; height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; }
 .barra i { flex: 0 0 0; }
 .raya.discontinua { background: repeating-linear-gradient(90deg, #7a1fa2 0 7px, #0000 7px 10px); }
@@ -916,6 +920,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
     <button id="otras-opciones" class="ancho" type="button" hidden>Buscar otras opciones entre estos puntos</button>
     <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
+    <details id="senderos" class="caja"><summary><span>Senderos y rutas señalizadas<small id="sn-resumen"></small></span></summary><div id="sn-lista"></div></details>
     <details id="transporte" class="caja"><summary>Llegar y volver en transporte público</summary><div id="pt-lista"></div></details>
     <details id="servicios" class="caja"><summary><span>Fuentes y refugios en el camino<small id="sv-resumen"></small></span></summary><div id="sv-lista"></div></details>
     <section id="perfil" class="perfil" aria-labelledby="p-titulo">
@@ -1006,6 +1011,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   <div id="g-estado" class="g-estado"><strong id="g-frase" role="status"></strong><span id="g-detalle"></span></div>
   <div class="g-riel" aria-hidden="true"><i id="g-barra"></i></div>
   <p id="g-avance"></p>
+  <p id="g-sendero"></p>
   <p id="g-proximo"></p>
   <p id="g-agua"></p>
   <p id="g-subida"></p>
@@ -1028,7 +1034,12 @@ assign validForFoot 1
 assign turnInstructionMode 0
 assign downhillcost 0
 assign downhillcutoff 1.5
-assign uphillcost 7
+# Ventaja de los caminos senalizados (GR, PR, vias verdes...). BRouter no admite costes por debajo de 1:
+# se encarece todo lo demas por igual, carreteras y subidas incluidas, y asi la carretera no gana terreno.
+# La rapida no la usa, porque es la referencia de tiempo.
+assign ventaja = if equal nivel 0 then 1 else 1.2
+
+assign uphillcost = multiply 7 ventaja
 assign uphillcutoff 1.5
 
 ---context:way
@@ -1046,12 +1057,19 @@ assign toohard
      highway=via_ferrata
 
 assign markedroute
-  or route_hiking_iwn=yes or route_hiking_nwn=yes or route_hiking_rwn=yes route_hiking_lwn=yes
+  or route_hiking_iwn=yes or route_hiking_nwn=yes or route_hiking_rwn=yes or route_hiking_lwn=yes or route_hiking_=yes
+  or route_foot_nwn=yes or route_foot_rwn=yes or route_foot_lwn=yes route_foot_=yes
+
+# Rutas de bici senalizadas. Las vias verdes estan aqui.
+assign rutabici
+  or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes or route_bicycle_lcn=yes route_bicycle_=yes
+
+assign senalizada or markedroute rutabici
 
 # Un sendero es dudoso si se ve mal, o si no hay ningun dato y no es ruta senalizada.
 assign doubtful
   if trail_visibility=bad|horrible|no then true
-  else if markedroute then false
+  else if senalizada then false
   else and surface= and sac_scale= trail_visibility=
 
 # Solo para que BRouter devuelva estos datos junto a la ruta.
@@ -1059,7 +1077,7 @@ assign info or bridge= or tunnel= or informal= or tracktype= or smoothness= or f
 
 # Pista sin ningun dato de estado ni senalizacion.
 assign sindatos
-  if markedroute then false
+  if senalizada then false
   else and tracktype= and surface= smoothness=
 
 # Coste de cada via segun el nivel. Un sendero dudoso siempre cuesta mas que una carretera tranquila.
@@ -1076,7 +1094,7 @@ assign cprimaria
 assign ccalle
   if equal nivel 0 then 1.0 else if equal nivel 1 then 1.15 else if equal nivel 2 then 1.4 else 1.8
 
-assign costfactor
+assign costebase
   if denied then 10000
   else if toohard then 10000
   else if motorroad=yes then 10000
@@ -1091,6 +1109,17 @@ assign costfactor
   else if highway=secondary|secondary_link then csecundaria
   else if highway=primary|primary_link then cprimaria
   else 10000
+
+# Solo cuenta fuera de la carretera y en caminos que no sean dudosos: una ruta senalizada que va por carretera no gana nada.
+assign conventaja
+  and highway=path|track|footway|bridleway|steps|cycleway|pedestrian
+  and not doubtful
+  senalizada
+
+assign costfactor
+  if greater costebase 9999 then 10000
+  else if conventaja then costebase
+  else multiply costebase ventaja
 
 ---context:node
 assign nodedenied
@@ -1120,7 +1149,10 @@ assign validForBikes 1
 assign turnInstructionMode 0
 assign downhillcost 0
 assign downhillcutoff 1.5
-assign uphillcost 20
+# Ventaja de las rutas de bici senalizadas y vias verdes, explicada en pie.brf.
+assign ventaja = if equal nivel 0 then 1 else 1.2
+
+assign uphillcost = multiply 20 ventaja
 assign uphillcutoff 1.5
 
 # Para calcular el tiempo: ritmo tranquilo y firme con roce.
@@ -1164,7 +1196,7 @@ assign doubtful
   else false
 
 assign rutabici
-  or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes or route_bicycle_lcn=yes
+  or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes or route_bicycle_lcn=yes or route_bicycle_=yes
   or route_bicycle_mtb=yes or route_mtb_=yes or route_mtb_lcn=yes or route_mtb_mtb=yes or route_mtb_ncn=yes route_mtb_rcn=yes
 
 assign info or bridge= or tunnel= or informal= or tracktype= or smoothness= or ford= or motorroad= or estimated_traffic_class= surface=
@@ -1192,7 +1224,7 @@ assign cprimaria
 assign ccalle
   if equal nivel 0 then 1.0 else if equal nivel 1 then 1.2 else if equal nivel 2 then 1.5 else 2
 
-assign costfactor
+assign costebase
   if denied then 10000
   else if toohard then 10000
   else if wrongway then 10000
@@ -1209,6 +1241,16 @@ assign costfactor
   else if highway=secondary|secondary_link then csecundaria
   else if highway=primary|primary_link then cprimaria
   else 10000
+
+assign conventaja
+  and highway=path|track|footway|bridleway|cycleway|pedestrian
+  and not doubtful
+  rutabici
+
+assign costfactor
+  if greater costebase 9999 then 10000
+  else if conventaja then costebase
+  else multiply costebase ventaja
 
 ---context:node
 assign nodedenied
@@ -1282,20 +1324,23 @@ const Ruta = (() => {
       if (en(t.smoothness, 'horrible|very_horrible|impassable')) return true;
       return !PERMITIDO.test(t.bicycle || '') && !t['mtb:scale'];
     }
-    if (['iwn', 'nwn', 'rwn', 'lwn'].some(r => t['route_hiking_' + r] === 'yes')) return false;
+    if (enRuta(t, modo)) return false;
     return !t.surface && !t.sac_scale && !t.trail_visibility;
   }
 
   const FIRME_BUENO = /^(asphalt|paved|concrete|paving_stones|compacted|fine_gravel|gravel|sett)$/;
-  const RUTA_BICI = ['bicycle_icn', 'bicycle_ncn', 'bicycle_rcn', 'bicycle_lcn', 'bicycle_mtb', 'mtb_', 'mtb_lcn', 'mtb_mtb', 'mtb_ncn', 'mtb_rcn'];
-  const RUTA_PIE = ['hiking_iwn', 'hiking_nwn', 'hiking_rwn', 'hiking_lwn'];
+  const BICI = ['bicycle_icn', 'bicycle_ncn', 'bicycle_rcn', 'bicycle_lcn', 'bicycle_'];
+  const RUTA_BICI = [...BICI, 'bicycle_mtb', 'mtb_', 'mtb_lcn', 'mtb_mtb', 'mtb_ncn', 'mtb_rcn'];
+  // A pie también valen las de bici, porque ahí están las vías verdes.
+  const RUTA_PIE = ['hiking_iwn', 'hiking_nwn', 'hiking_rwn', 'hiking_lwn', 'hiking_', 'foot_nwn', 'foot_rwn', 'foot_lwn', 'foot_', ...BICI];
+  const enRuta = (t, modo) => (modo === 'bici' ? RUTA_BICI : RUTA_PIE).some(r => t['route_' + r] === 'yes');
   const BARRERA = /^(gate|lift_gate|swing_gate|chain|door|fence|yes|debris|log|fallen_tree|rope|barrier|bar)$/;
 
   // Cuánto se puede fiar uno de poder pasar por aquí: 2 alta, 1 media, 0 baja.
   // Sin datos es siempre baja. Se guarda el motivo para enseñarlo.
   function confianza(t, nodo = {}, modo = 'pie') {
     const h = t.highway || '';
-    const senal = (modo === 'bici' ? RUTA_BICI : RUTA_PIE).some(r => t['route_' + r] === 'yes');
+    const senal = enRuta(t, modo);
     const permiso = PERMITIDO.test((modo === 'bici' ? t.bicycle : t.foot) || '');
     const ruta = modo === 'bici' ? 'ruta de bici señalizada' : 'ruta señalizada';
     let nivel, motivo;
@@ -1338,6 +1383,9 @@ const Ruta = (() => {
     if (BARRERA.test(nodo.barrier || '') && !pasoLibre) rebaja('Hay una puerta o barrera que podría estar cerrada');
     return { nivel, motivo };
   }
+
+  // Metros fuera de la carretera por alguna ruta señalizada (GR, PR, vía verde...).
+  const senalizados = (r, modo = 'pie') => r.trechos.reduce((a, t) => a + (t.tipo !== 'tranquila' && t.tipo !== 'trafico' && t.etiquetas && enRuta(t.etiquetas, modo) ? t.metros : 0), 0);
 
   const vado = t => /^(yes|stepping_stones)$/.test(t.ford || '') && t.ford;
 
@@ -1540,7 +1588,7 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, bajada, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
+  return { etiquetas, senalizados, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, bajada, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;
 </script>
@@ -1660,14 +1708,15 @@ const Vuelta = (Ruta => {
   const util = r => r && !r.prohibida && repetido(r) <= r.distancia * 0.25;
   const distinta = (r, lista) => lista.every(x => Math.min(Ruta.compartido(r, x), Ruta.compartido(x, r)) < 0.6);
   // Menos es mejor: poco que repetir, poca carretera, pocos caminos dudosos y cerca de lo pedido.
-  const nota = (r, o) => error(r, o) + 1.5 * repetido(r) / r.distancia + Ruta.peso(r) / r.distancia;
+  // Lo señalizado solo desempata: pesa veinte veces menos que la carretera.
+  const nota = (r, o, modo) => error(r, o) + 1.5 * repetido(r) / r.distancia + (Ruta.peso(r) - 0.05 * Ruta.senalizados(r, modo)) / r.distancia;
 
   // hechas: [{ rumbo, radio, ruta }] (ruta null si falló). Devuelve hasta 3, de más suave a más dura.
   function elegir(hechas, objetivo, modo = 'pie') {
     const buenas = hechas.map(h => h.ruta).filter(util);
     let lista = buenas.filter(r => cabe(r, objetivo)), exactas = true;
     if (!lista.length) { exactas = false; lista = buenas.filter(r => cabe(r, objetivo, MARGEN_AMPLIO)); }
-    lista.sort((a, b) => nota(a, objetivo) - nota(b, objetivo));
+    lista.sort((a, b) => nota(a, objetivo, modo) - nota(b, objetivo, modo));
     const sel = [], nivel = r => dificultad(r, modo).nivel;
     for (const n of [0, 1, 2]) { const r = lista.find(x => nivel(x) === n && distinta(x, sel)); if (r) sel.push(r); }
     for (const r of lista) if (sel.length < 3 && !sel.includes(r) && distinta(r, sel)) sel.push(r);
@@ -2854,6 +2903,209 @@ function Fuentes({ mapa, actual, usos, alCargar }) {
   };
 }
 </script>
+<script>// Por qué rutas señalizadas pasa un recorrido. Sin mapa ni red, para poder probarlo aparte. Los datos los hace senderos/generar.py.
+const Senderos = (Seguir => {
+  const PASO = 20, CERCA = 10; // metros entre comprobaciones, y separación máxima con el trazado de la ruta señalizada
+  const HUECO = 150, MINIMO = 150; // un hueco más corto se salta, y coincidir menos que eso suele ser un cruce
+
+  // Zonas de 0,1 grados por las que pasa el recorrido.
+  const zonas = coords => [...new Set(coords.map(([a, b]) => Math.floor(a * 10 + 1e-9) + '_' + Math.floor(b * 10 + 1e-9)))];
+
+  // Cómo se llama en pantalla: las siglas de GR, PR y SL se entienden solas; las demás (un "5") no dicen nada sin el nombre.
+  function describir([tipo, , siglas, nombre]) {
+    const m = /^(GR|PR|SL)[ -]*(.*)$/i.exec(siglas), clase = m ? m[1].toUpperCase() : '';
+    const corto = m ? `${clase}${/^\d/.test(m[2]) ? ' ' : '-'}${m[2].replace(/^([A-Z]+)[ -]*(?=\d)/i, '$1 ')}` : nombre || siglas;
+    return { corto, tipo, rango: { GR: 0, PR: 1, SL: 3 }[clase] ?? (tipo === 'verde' ? 2 : 4) };
+  }
+
+  // Puntos del recorrido cada PASO metros, con su dirección y si van por carretera.
+  function muestras(ruta) {
+    const out = [];
+    let km = 0;
+    for (const t of ruta.trechos) {
+      const largo = Seguir.preparar(t.puntos), escala = largo.total ? t.metros / largo.total : 1, carretera = t.tipo === 'tranquila' || t.tipo === 'trafico';
+      for (let i = 1; i < t.puntos.length; i++) {
+        const a = t.puntos[i - 1], b = t.puntos[i], m = largo.km[i] - largo.km[i - 1], n = Math.max(1, Math.ceil(m / PASO));
+        if (!m) continue;
+        for (let k = 0; k < n; k++) {
+          const f = (k + 0.5) / n;
+          out.push({ p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], dir: [b[0] - a[0], b[1] - a[1]], inicio: km + m * escala * k / n, metros: m * escala / n, carretera });
+        }
+        km += m * escala;
+      }
+    }
+    return out;
+  }
+
+  // datos: archivos de las zonas. Devuelve { tramos, otras }.
+  // tramos: [{ inicio, metros, nombre, tipo, tambien: [nombres] }], en orden y sin pisarse.
+  // otras: en bici, rutas a pie con las que coincide un buen trozo.
+  function enRuta(datos, ruta, modo = 'pie') {
+    const ms = muestras(ruta);
+    if (!ms.length) return { tramos: [], otras: [] };
+    const kx = Math.cos(ms[0].p[0] * Math.PI / 180) * 111195, ky = 111195, CELDA = 50;
+    const xy = p => [p[1] * kx, p[0] * ky], celda = (x, y) => Math.floor(x / CELDA) + ',' + Math.floor(y / CELDA);
+    const quiero = new Set();
+    for (const m of ms) { const [x, y] = xy(m.p); for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) quiero.add(celda(x + i * CELDA, y + j * CELDA)); }
+    const cajon = new Map(), fichas = new Map(), vistas = new Set();
+    for (const d of datos) for (const [cuales, plano] of d.lineas) {
+      // Una línea que toca dos zonas viene en las dos.
+      const clave = plano.join();
+      if (vistas.has(clave)) continue;
+      vistas.add(clave);
+      let la = plano[0], lo = plano[1], a = xy([la / 1e5, lo / 1e5]), nombres = null;
+      for (let i = 2; i < plano.length; i += 2) {
+        const b = xy([(la += plano[i]) / 1e5, (lo += plano[i + 1]) / 1e5]), n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 25)), puestas = new Set();
+        for (let k = 0; k <= n; k++) {
+          const c = celda(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n);
+          if (!quiero.has(c) || puestas.has(c)) continue;
+          puestas.add(c);
+          nombres ??= cuales.map(q => { const f = describir(d.rutas[q]), ya = fichas.get(f.corto); if (!ya) fichas.set(f.corto, f); else if (f.rango < ya.rango) Object.assign(ya, f); return f; });
+          if (!cajon.has(c)) cajon.set(c, []);
+          cajon.get(c).push({ a, b, nombres });
+        }
+        a = b;
+      }
+    }
+    // Qué rutas hay en cada punto: cerca y en la misma dirección, para no contar las que solo se cruzan.
+    const donde = new Map();
+    ms.forEach((m, n) => {
+      const [x, y] = xy(m.p), dx = m.dir[1] * kx, dy = m.dir[0] * ky, l = Math.hypot(dx, dy), aqui = new Set();
+      for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const s of cajon.get(celda(x + i * CELDA, y + j * CELDA)) || []) {
+        const ex = s.b[0] - s.a[0], ey = s.b[1] - s.a[1], l2 = ex * ex + ey * ey;
+        if (!l2 || Math.abs(ex * dx + ey * dy) < 0.7 * l * Math.sqrt(l2)) continue;
+        const t = Math.max(0, Math.min(1, ((x - s.a[0]) * ex + (y - s.a[1]) * ey) / l2));
+        if (Math.hypot(x - s.a[0] - t * ex, y - s.a[1] - t * ey) > CERCA) continue;
+        // A pie, una ruta de bici por carretera no interesa.
+        for (const f of s.nombres) if (!(modo === 'pie' && f.tipo === 'bici' && m.carretera)) aqui.add(f.corto);
+      }
+      for (const c of aqui) { if (!donde.has(c)) donde.set(c, []); donde.get(c).push(n); }
+    });
+    // De puntos sueltos a trozos seguidos.
+    const fin = m => m.inicio + m.metros, trozos = [], otras = [];
+    for (const [corto, ns] of donde) {
+      const mios = [];
+      for (const n of ns) {
+        const u = mios[mios.length - 1];
+        if (u && ms[n].inicio - u.fin <= HUECO) u.fin = fin(ms[n]); else mios.push({ ...fichas.get(corto), inicio: ms[n].inicio, fin: fin(ms[n]) });
+      }
+      const buenos = mios.filter(t => t.fin - t.inicio >= MINIMO), total = buenos.reduce((a, t) => a + t.fin - t.inicio, 0);
+      if (modo === 'bici' && fichas.get(corto).tipo === 'pie') { if (total >= 500) otras.push({ corto, total, rango: fichas.get(corto).rango }); }
+      else trozos.push(...buenos.map(t => ({ ...t, total })));
+    }
+    // En cada punto manda la más conocida (GR, PR, vía verde...) y, a igualdad, la que más acompaña. Las demás se nombran al lado.
+    const mejor = (a, b) => a.rango - b.rango || b.total - a.total || (a.corto < b.corto ? -1 : 1);
+    const cortes = [...new Set(trozos.flatMap(t => [t.inicio, t.fin]))].sort((a, b) => a - b), tramos = [];
+    for (let i = 1; i < cortes.length; i++) {
+      const [d, h] = [cortes[i - 1], cortes[i]], hay = trozos.filter(t => t.inicio <= d && t.fin >= h).sort(mejor);
+      if (!hay.length) continue;
+      const u = tramos[tramos.length - 1], sigue = u && u.nombre === hay[0].corto && d - u.fin < 1;
+      if (sigue) u.fin = h; else tramos.push({ inicio: d, fin: h, nombre: hay[0].corto, tipo: hay[0].tipo });
+    }
+    return {
+      tramos: tramos.filter(t => t.fin - t.inicio >= 50).map(({ inicio, fin, nombre, tipo }) => ({
+        inicio, metros: fin - inicio, nombre, tipo,
+        tambien: trozos.filter(t => t.corto !== nombre && Math.min(t.fin, fin) - Math.max(t.inicio, inicio) > (fin - inicio) / 2).sort(mejor).map(t => t.corto).filter((c, i, l) => l.indexOf(c) === i)
+      })),
+      otras: otras.sort((a, b) => a.rango - b.rango || b.total - a.total).map(o => o.corto)
+    };
+  }
+
+  // Las rutas que más metros acompañan, sin repetir: [{ nombre, metros }].
+  function resumen(s) {
+    const m = new Map();
+    for (const t of s.tramos) m.set(t.nombre, (m.get(t.nombre) || 0) + t.metros);
+    return [...m].map(([nombre, metros]) => ({ nombre, metros })).sort((a, b) => b.metros - a.metros);
+  }
+
+  // El tramo en el que se está a esos metros de la salida, y el siguiente.
+  const en = (s, d) => s.tramos.find(t => t.inicio <= d && t.inicio + t.metros > d) || null;
+  const proximo = (s, d) => s.tramos.find(t => t.inicio > d) || null;
+
+  return { zonas, describir, enRuta, resumen, en, proximo };
+})(typeof module !== 'undefined' ? require('./seguir.js') : Seguir);
+if (typeof module !== 'undefined') module.exports = Senderos;
+</script>
+<script>// Dice por qué ruta señalizada (GR, PR, vía verde...) va cada tramo: lista, nombres sobre el mapa y texto al seguirla.
+function Senales({ mapa, actual, modo, mirar, alCargar }) {
+  const $ = id => document.getElementById(id), S = Senderos, dist = Ruta.distanciaTexto;
+  const nuevo = (tag, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tag), props); e.append(...hijos); return e; };
+  const pedidas = new Map(), capa = L.layerGroup().addTo(mapa);
+  let indice = null, fecha = '', puesta = null;
+
+  const pide = f => fetch('senderos/' + f, { signal: AbortSignal.timeout(30000) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  function recordar(mapaDe, k, hacer) {
+    if (!mapaDe.has(k)) { const p = hacer(); p.catch(() => mapaDe.delete(k)); mapaDe.set(k, p); }
+    return mapaDe.get(k);
+  }
+  // Lo señalizado de una ruta; se guarda en ella. Si algo no se puede cargar falla entero: nunca se enseña a medias.
+  async function deRuta(r, m = modo()) {
+    if (r.senderos) return r.senderos;
+    indice ??= pide('indice.json').catch(e => { indice = null; throw e; });
+    const i = await indice, hay = new Set(i.zonas);
+    fecha = i.fecha;
+    const datos = await Promise.all(S.zonas(r.coords).filter(z => hay.has(z)).map(z => recordar(pedidas, z, () => pide(`z/${z}.json`))));
+    return r.senderos ??= S.enRuta(datos, r, m);
+  }
+
+  // ---------- Nombres sobre el mapa ----------
+  const CLASE = t => /^GR /.test(t.nombre) ? 'gr' : /^PR/.test(t.nombre) ? 'pr' : t.tipo === 'verde' ? 'verde' : '';
+  function rotulos(r, donde) {
+    const sitios = Perfil.situar(r.coords, r.distancia), puestos = [];
+    for (const t of r.senderos.tramos.slice().sort((a, b) => b.metros - a.metros)) {
+      if (t.metros < 400 || puestos.length >= 8) break;
+      const p = sitios.punto(t.inicio + t.metros / 2);
+      // Dos rótulos muy juntos se tapan: manda el del tramo más largo.
+      if (puestos.some(q => Ruta.metrosEntre(p, q) < r.distancia / 14)) continue;
+      puestos.push(p);
+      const texto = t.nombre.length > 24 ? t.nombre.slice(0, 22).trim() + '…' : t.nombre;
+      L.marker(p, { interactive: false, keyboard: false, zIndexOffset: -500, icon: L.divIcon({ className: 'rotulo ' + CLASE(t), iconSize: [0, 0], html: nuevo('span', { textContent: texto }) }) }).addTo(donde);
+    }
+  }
+
+  // ---------- Lista ----------
+  const enKm = m => 'Km ' + (m / 1000).toFixed(1).replace('.', ',');
+  const texto = t => nuevo('p', { className: 'nota', textContent: t });
+  const juntar = (l, max) => l.length > max ? l.slice(0, max).join(', ') + ` y ${l.length - max} más` : l.join(' y ').replace(/ y (?=.* y )/g, ', ');
+  function pintar() {
+    const r = actual();
+    if (!r) return;
+    const total = Ruta.senalizados(r, modo());
+    if (!r.senderos) {
+      $('sn-resumen').textContent = total >= 50 ? `${dist(total)} de ${dist(r.distancia)}` : '';
+      $('sn-lista').replaceChildren(texto('Buscando por qué rutas pasa…'));
+      deRuta(r).then(() => { if (actual() === r) alCargar(); }).catch(() => {
+        if (actual() === r) $('sn-lista').replaceChildren(texto('No he podido cargar los nombres de las rutas señalizadas.'), nuevo('button', { type: 'button', className: 'ancho', textContent: 'Volver a probar', onclick: pintar }));
+      });
+      return;
+    }
+    const { tramos, otras } = r.senderos, cuales = S.resumen(r.senderos).map(x => x.nombre);
+    if (puesta !== r) { puesta = r; capa.clearLayers(); rotulos(r, capa); }
+    $('sn-resumen').textContent = tramos.length ? `${total >= 50 ? dist(total) + ' de ' + dist(r.distancia) + ': ' : ''}${juntar(cuales, 3)}` : 'No consta ninguno en esta ruta';
+    $('sn-lista').replaceChildren(
+      ...(tramos.length ? [nuevo('ul', { className: 'revisar' }, ...tramos.map(t => nuevo('li', {}, nuevo('button', { type: 'button', onclick: () => mirar(t) },
+        nuevo('strong', { textContent: `${enKm(t.inicio)} · ${t.nombre}` }),
+        nuevo('small', { textContent: `Durante ${dist(t.metros)}${t.tambien.length ? '. También es: ' + juntar(t.tambien, 2) : ''}.` })))))] : []),
+      ...(otras.length ? [texto(`También coincide con rutas a pie: ${juntar(otras, 4)}. Sus señales no indican que sean aptas para bici.`)] : []),
+      texto(`Entre caminos parecidos prefiero los señalizados, pero nunca cuentan como ventaja si van por carretera. Que una ruta conste en OpenStreetMap${fecha ? ' (' + fecha.split('-').reverse().map(Number).join('/') + ')' : ''} no asegura que las señales sigan en su sitio.`));
+  }
+
+  // Lo que se dice al tocar la ruta en un punto o al ir por ella, a "d" metros de la salida.
+  function frase(r, d) {
+    if (!r.senderos) return '';
+    const t = S.en(r.senderos, d), q = S.proximo(r.senderos, d);
+    if (t) return `Vas por ${t.nombre}: quedan ${dist(t.inicio + t.metros - d)}.`;
+    return q ? `En ${dist(q.inicio - d)} empieza ${q.nombre}.` : '';
+  }
+
+  return {
+    pintar, deRuta, rotulos, frase,
+    en: (r, d) => r.senderos && S.en(r.senderos, d),
+    olvidar() { puesta = null; capa.clearLayers(); },
+    ocultar(si) { if (si) capa.remove(); else capa.addTo(mapa); }
+  };
+}
+</script>
 <script>// Guardar rutas en el aparato y seguirlas sin cobertura. "app" trae lo que hace falta de la pantalla principal.
 const Guia = app => {
   const $ = id => document.getElementById(id), { mapa, colores } = app;
@@ -3079,6 +3331,7 @@ const Guia = app => {
     $('g-barra').style.width = '0'; $('g-proximo').textContent = '';
     $('g-subida').textContent = subidaDesde(0);
     $('g-agua').textContent = aguaDesde(0);
+    ponerSenderos();
     $('g-centrar').hidden = true;
     recordar({ id: ruta.id, avance: antes ? antes.avance : null, hora: Date.now() });
     vigilar();
@@ -3091,6 +3344,18 @@ const Guia = app => {
     if (navigator.onLine) app.fuentes.deRuta(r).then(() => {
       if (rutas.some(x => x.id === r.id)) escribir(r).catch(() => {});
       if (viaje === v) { ponerServicios(); $('g-agua').textContent = aguaDesde(v.avance || 0); }
+    }).catch(() => {});
+  }
+  // Lo mismo con las rutas señalizadas. Las guardadas sin el detalle de los tramos no lo pueden saber.
+  function ponerSenderos() {
+    const v = viaje, r = v.ruta, trechos = r.trechos || r.detalle && r.detalle.trechos;
+    $('g-sendero').textContent = v.avance == null ? '' : app.senales.frase(r, v.avance);
+    if (r.senderos) return app.senales.rotulos(r, v.capas);
+    if (!navigator.onLine || !trechos) return;
+    app.senales.deRuta({ coords: r.coords, trechos }, r.modo).then(s => {
+      r.senderos = s;
+      if (rutas.some(x => x.id === r.id)) escribir(r).catch(() => {});
+      if (viaje === v) ponerSenderos();
     }).catch(() => {});
   }
   // La próxima agua potable y el próximo refugio, a partir de los metros recorridos.
@@ -3162,11 +3427,12 @@ const Guia = app => {
       grafico.marcar(d);
       $('g-subida').textContent = subidaDesde(d);
       $('g-agua').textContent = aguaDesde(viaje.avance = d);
+      $('g-sendero').textContent = app.senales.frase(ruta, d);
       $('g-barra').style.width = parte * 100 + '%';
       const x = viaje.avisos.find(a => a.km > u.avance + 5);
       $('g-proximo').textContent = x ? `En ${dist(x.km - u.avance)}: ${x.texto}${x.nombre ? ' (' + x.nombre + ')' : ''}.` : '';
     } else {
-      $('g-proximo').textContent = '';
+      $('g-proximo').textContent = $('g-sendero').textContent = '';
       if (s === 'imprecisa') estado('Todavía no sé bien dónde estás.', `El error puede ser de ${dist(accuracy)}. Espera un poco a cielo abierto.${accuracy > 1000 && esIphone ? ' Comprueba que la localización exacta está activada en los ajustes.' : ''}`);
       else if (s === 'fuera') estado(`Estás fuera de la ruta, a ${dist(u.metros)}.`, 'La línea de puntos marca lo más cercano en línea recta, no un camino.', 'mal');
       else estado(`La ruta está a ${dist(u.metros)} de aquí.`, 'Cuando te acerques, verás por dónde vas.');
@@ -3376,7 +3642,7 @@ const Guia = app => {
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); foco = null; $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); if (senales) senales.olvidar(); foco = null; $('resultado').hidden = true; }
 
   function pedir() {
     abierta = null;
@@ -3584,6 +3850,8 @@ const Guia = app => {
       poner('o-carretera', dist(x.ruta.carretera) + ' de carretera');
       const extra = rapida ? x.ruta.segundos - rapida.segundos : 0;
       poner('o-datos', `${Ruta.tiempoTexto(x.ruta.segundos)}${extra >= 150 ? ' (+' + Ruta.tiempoTexto(extra) + ')' : ''} · ${dist(x.ruta.distancia)} · ${Math.round(x.ruta.subida)} m de subida${x.ruta.confianza[0] >= 100 ? ' · ' + dist(x.ruta.confianza[0]) + ' de confianza baja' : ''}`);
+      const senal = Ruta.senalizados(x.ruta, modo);
+      if (senal >= 100) poner('o-datos', `${dist(senal)} por caminos señalizados`);
       if (circular) {
         const rep = Vuelta.repetido(x.ruta), { motivos } = Vuelta.dificultad(x.ruta, modo);
         poner('o-datos', `${mayuscula(motivos.join(' y '))} · ${rep >= 100 ? 'repite ' + dist(rep) + ' de camino' : 'casi sin repetir camino'}`);
@@ -3622,6 +3890,7 @@ const Guia = app => {
     });
     paradas.pintar();
     fuentes.pintar();
+    senales.pintar();
     pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
@@ -3639,7 +3908,7 @@ const Guia = app => {
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let guia = null, paradas = null, fuentes = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let guia = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -3815,8 +4084,8 @@ const Guia = app => {
   function verGuardada(r) {
     const envio = { modo: r.modo, titulo: r.titulo, nivel: 3, forma: 'guia', metros: r.distancia, puntos: r.puntos.map(x => ({ p: x.p, texto: x.texto || '' })), guia: Enlace.guia(r.coords) };
     // Las guardadas antes de poder volver a verlas no traen el detalle: se calculan otra vez.
-    const { coords, alturas, tramos, distancia, subida, segundos, perfil, cruces, zonas, servicios } = r;
-    const ruta = r.detalle && { coords, alturas, tramos, distancia, subida, segundos, perfil, ...r.detalle, cruces, zonas, servicios, analizada: !!(cruces && zonas) };
+    const { coords, alturas, tramos, distancia, subida, segundos, perfil, cruces, zonas, servicios, senderos } = r;
+    const ruta = r.detalle && { coords, alturas, tramos, distancia, subida, segundos, perfil, ...r.detalle, cruces, zonas, servicios, senderos, analizada: !!(cruces && zonas) };
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     abrir({ envio, titulo: r.titulo, origen: 'guardada', ruta });
   }
@@ -3968,6 +4237,8 @@ const Guia = app => {
         const caja = document.createElement('div');
         caja.append(Object.assign(document.createElement('strong'), { textContent: `Confianza ${CONFIANZA[p.nivel].nombre}` }),
           Object.assign(document.createElement('p'), { textContent: p.motivo + '.' }));
+        const linea = Seguir.preparar(ruta.coords), t = senales.en(ruta, Seguir.ubicar(linea, [e.latlng.lat, e.latlng.lng]).avance * ruta.distancia / (linea.total || 1));
+        if (t) caja.append(Object.assign(document.createElement('p'), { textContent: `Aquí vas por: ${[t.nombre, ...t.tambien.slice(0, 2)].join(', ')}.` }));
         L.popup({ maxWidth: 240 }).setLatLng(e.latlng).setContent(caja).openOn(mapa);
       }).addTo(capa);
     for (const p of puestos()) {
@@ -4172,9 +4443,18 @@ const Guia = app => {
     },
     alCargar() { if (dibujada) pintar(); }
   });
+  senales = Senales({
+    mapa, actual: () => dibujada, modo: () => modo,
+    mirar(t) {
+      foco = { puntos: sitiosDe(dibujada).trozo(t.inicio, t.inicio + t.metros) };
+      ponerFoto(false);
+      mapa.fitBounds(L.latLngBounds(foco.puntos), { maxZoom: 17, padding: [50, 50] });
+    },
+    alCargar() { if (dibujada) pintar(); }
+  });
   guia = Guia({
     ver: verGuardada, repintar() { if (dibujada && !guia.activa()) pintar(); }, hayEnlace: () => { const e = Enlace.leer(location.hash); return !!e && !e.error; },
-    mapa, fuentes, colores: COLOR, pin: pinDe,
+    mapa, fuentes, senales, colores: COLOR, pin: pinDe,
     // La ruta que se está mirando, con lo justo para guardarla.
     actual() {
       const r = dibujada;
@@ -4182,7 +4462,7 @@ const Guia = app => {
       const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: titulo(), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
       const { metros, trechos, partes, confianza, desmontar, tunel, carretera, nivel, extra, vuelta, guiada } = r;
       datos.detalle = { metros, trechos, partes, confianza, desmontar, tunel, carretera, nivel, extra, vuelta, guiada };
-      datos.completar = async () => { await Promise.all([analizar(r), fuentes.deRuta(r).catch(() => {})]); return { cruces: r.cruces, zonas: r.zonas, servicios: r.servicios }; };
+      datos.completar = async () => { await Promise.all([analizar(r), fuentes.deRuta(r).catch(() => {}), senales.deRuta(r, datos.modo).catch(() => {})]); return { cruces: r.cruces, zonas: r.zonas, servicios: r.servicios, senderos: r.senderos }; };
       return datos;
     },
     // Quita o devuelve al mapa lo que se estaba planificando.
@@ -4191,7 +4471,7 @@ const Guia = app => {
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
-      paradas.ocultar(si); fuentes.ocultar(si);
+      paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si);
       $('aviso-mapa').hidden = true;
       if (!si && pendiente) { const x = pendiente; pendiente = null; setTimeout(() => abrir(x)); }
     }
