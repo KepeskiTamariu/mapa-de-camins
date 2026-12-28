@@ -2920,7 +2920,7 @@ const Senderos = (Seguir => {
   // Cómo se llama en pantalla: las siglas de GR, PR y SL se entienden solas; las demás (un "5") no dicen nada sin el nombre.
   function describir([tipo, , siglas, nombre]) {
     const m = /^(GR|PR|SL)[ -]*(.*)$/i.exec(siglas), clase = m ? m[1].toUpperCase() : '';
-    const corto = m ? `${clase}${/^\d/.test(m[2]) ? ' ' : '-'}${m[2].replace(/^([A-Z]+)[ -]*(?=\d)/i, '$1 ')}` : nombre || siglas;
+    const corto = m ? `${clase}${/^\d/.test(m[2]) ? ' ' : '-'}${m[2].replace(/^([A-Z]+)[ -]*(?=\d)/i, '$1 ')}` : nombre.replace(/["«»“”]/g, '') || siglas;
     return { corto, tipo, rango: { GR: 0, PR: 1, SL: 3 }[clase] ?? (tipo === 'verde' ? 2 : 4) };
   }
 
@@ -3009,7 +3009,7 @@ const Senderos = (Seguir => {
       if (sigue) u.fin = h; else tramos.push({ inicio: d, fin: h, nombre: hay[0].corto, tipo: hay[0].tipo });
     }
     return {
-      tramos: tramos.filter(t => t.fin - t.inicio >= 50).map(({ inicio, fin, nombre, tipo }) => ({
+      tramos: tramos.filter(t => t.fin - t.inicio >= 100).map(({ inicio, fin, nombre, tipo }) => ({
         inicio, metros: fin - inicio, nombre, tipo,
         tambien: trozos.filter(t => t.corto !== nombre && Math.min(t.fin, fin) - Math.max(t.inicio, inicio) > (fin - inicio) / 2).sort(mejor).map(t => t.corto).filter((c, i, l) => l.indexOf(c) === i)
       })),
