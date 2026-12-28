@@ -86,7 +86,35 @@ summary::before { content: "›"; width: 18px; font-size: 20px; }
 details[open] summary::before { transform: rotate(90deg); }
 .leaflet-popup-content { font: 15px/1.4 system-ui, sans-serif; }
 .leaflet-popup-content p { margin: 4px 0 0; }
+ul.guardadas { list-style: none; margin: 0; padding: 0; }
+.guardadas li { padding: 10px 0; border-top: 1px solid var(--linea); }
+.guardadas small { display: block; color: var(--suave); font-size: 14px; }
+.g-botones { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+.g-botones .principal { margin: 0; }
+.caja { margin-bottom: 12px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 8px; background: #f7f9fb; }
+.caja ol { margin: 0; padding-left: 22px; }
+.caja p { margin: 6px 0; }
+#g-progreso { margin: 8px 0; }
+#g-progreso.error { color: var(--rojo); font-weight: 600; }
+.guia { padding: 18px; border-right: 1px solid var(--linea); overflow-y: auto; }
+.guiando .panel, .guiando #foto { display: none; }
+.guia h2 { margin: 0; font-size: 17px; }
+.guia .cabeza { gap: 10px; }
+.guia p { margin: 6px 0; }
+.g-estado { padding: 10px 12px; border-left: 5px solid var(--gris); background: #f1f4f6; }
+.g-estado strong { font-size: 18px; }
+.g-estado span { display: block; font-size: 14px; }
+.g-estado.bien { border-color: #14804a; background: #eef8f2; }
+.g-estado.mal { border-color: var(--rojo); background: #fdf0f0; }
+.g-riel { height: 8px; margin: 10px 0 6px; border-radius: 4px; background: var(--linea); overflow: hidden; }
+.g-riel i { display: block; width: 0; height: 100%; background: #14804a; }
+#g-proximo { font-weight: 650; }
+#g-proximo:empty { display: none; }
+.flecha svg { display: block; width: 18px; height: 18px; fill: #fff; stroke: #1b232c; stroke-width: 1.5; stroke-linejoin: round; }
+.yo svg { display: block; width: 34px; height: 34px; fill: #0b6bff; }
+.yo circle { stroke: #fff; stroke-width: 3; }
 @media (max-width: 759px) {
+  .guia { flex: 0 0 auto; max-height: 48dvh; padding: 10px 14px; border: 0; border-top: 1px solid var(--linea); }
   .foto { bottom: 42px; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   .zona-mapa { order: -1; flex: 1 1 50%; }

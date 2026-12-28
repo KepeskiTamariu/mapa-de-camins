@@ -13,7 +13,7 @@
   mapa.attributionControl.setPrefix(false);
   const fondo = capaIcgc => L.tileLayer(`https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wmts/${capaIcgc}/MON3857NW/{z}/{x}/{y}.png`, {
     maxZoom: 19, attribution: (capaIcgc === 'orto' ? 'Foto' : 'Mapa') + ' © <a href="https://www.icgc.cat">ICGC</a> (CC BY) · Caminos © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rutas: BRouter'
-  }).on('tileerror', () => { $('aviso-mapa').hidden = false; }).on('tileload', () => { $('aviso-mapa').hidden = true; });
+  }).on('tileerror', () => { $('aviso-mapa').hidden = !navigator.onLine; }).on('tileload', () => { $('aviso-mapa').hidden = true; });
   const capaMapa = fondo('topografic').addTo(mapa), capaFoto = fondo('orto');
   const capaAgua = L.tileLayer.wms('https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q100/wms', { layers: 'Zi_laminas_q100', format: 'image/png', transparent: true, opacity: 0.55, zIndex: 5, attribution: 'Zonas inundables © MITECO (CC BY)' });
 
@@ -94,7 +94,8 @@
     marcar(activo);
   }
 
-  const dibujoPin = p => L.divIcon({ className: 'pin ' + (p.id === 'B' ? 'pin-B' : p.id === 'A' ? '' : 'pin-parada'), html: `<span><b>${letraDe(p)}</b></span>`, iconSize: [36, 44], iconAnchor: [18, 43] });
+  const dibujoPin = p => pinDe(letraDe(p));
+  const pinDe = letra => L.divIcon({ className: 'pin ' + (letra === 'B' ? 'pin-B' : letra === 'A' ? '' : 'pin-parada'), html: `<span><b>${letra}</b></span>`, iconSize: [36, 44], iconAnchor: [18, 43] });
   const siguiente = () => { const p = puntos.find(x => !x.m); return p ? p.id : null; };
 
   // Qué punto se coloca con el próximo toque en el mapa.
@@ -366,14 +367,15 @@
     $('sin-baja').hidden = baja > 0;
     $('mas-media').hidden = !media;
     $('resultado').hidden = false;
-    if (encuadrar) {
+    if (guia) guia.pintar();
+    if (encuadrar && !(guia && guia.activa())) {
       encuadrar = false;
       const movil = matchMedia('(max-width: 759px)').matches;
       mapa.fitBounds(puestos().reduce((c, p) => c.extend(p.m.getLatLng()), L.latLngBounds(circular ? rutas.flatMap(x => x.ruta.coords) : ruta.coords)), { padding: movil ? [30, 45] : [60, 60] });
     }
   }
 
-  let otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let guia = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -466,16 +468,21 @@
     return s && Sol.aviso(s, ruta.segundos, ...ruta.coords[ruta.coords.length - 1]);
   }
 
+  const colocadas = () => puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], letra: letraDe(p), nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
+  function tituloRuta(sinNombre) {
+    const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
+    return (circular ? `Ruta circular${a ? ' desde ' + a : ''}` : a && b ? `${a} - ${b}` : sinNombre) + (modo === 'bici' ? ' en bici' : ' a pie');
+  }
+
   function descargar() {
     const ruta = dibujada;
     if (!ruta) return;
-    const marcas = puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
+    const marcas = colocadas();
     if (ruta.cruces) {
       for (const x of ruta.cruces.agua) marcas.push({ p: x.p, nombre: 'Posible cruce de agua' + (x.nombre ? ': ' + x.nombre : '') });
       for (const x of ruta.cruces.rapidas) marcas.push({ p: x.p, nombre: 'Posible cruce de carretera rápida' + (x.nombre ? ': ' + x.nombre : '') });
     }
-    const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
-    const titulo = (circular ? `Ruta circular${a ? ' desde ' + a : ''}` : a && b ? `${a} - ${b}` : 'Mapa de camins') + (modo === 'bici' ? ' en bici' : ' a pie');
+    const titulo = tituloRuta('Mapa de camins');
     const url = URL.createObjectURL(new Blob([Ruta.gpx(ruta, titulo, marcas)], { type: 'application/gpx+xml' }));
     const e = Object.assign(document.createElement('a'), { href: url, download: titulo.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx' });
     document.body.append(e); e.click(); e.remove();
@@ -629,7 +636,7 @@
     } finally { boton.disabled = false; }
   }
 
-  mapa.on('click', e => { if (activo) poner(activo, e.latlng.lat, e.latlng.lng); });
+  mapa.on('click', e => { if (activo && !guia.activa()) poner(activo, e.latlng.lat, e.latlng.lng); });
   $('reintentar').addEventListener('click', () => circular ? calcularVueltas() : pedir());
   $('rodeo').addEventListener('input', () => { textoRodeo(); if (candidatas.length) pintar(); });
   for (const m of ['pie', 'bici']) $('modo-' + m).addEventListener('click', () => {
@@ -712,6 +719,25 @@
   const manana = new Date(Date.now() + 86400000);
   $('fecha').value = [manana.getFullYear(), manana.getMonth() + 1, manana.getDate()].map(n => String(n).padStart(2, '0')).join('-');
   for (const id of ['fecha', 'hora']) $(id).addEventListener('input', () => { if (candidatas.length) pintar(); });
+  guia = Guia({
+    mapa, colores: COLOR, pin: pinDe,
+    // La ruta que se está mirando, con lo justo para guardarla.
+    actual() {
+      const r = dibujada;
+      if (!r) return null;
+      const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: tituloRuta('Ruta'), modo, puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
+      datos.completar = async () => { await analizar(r); return { cruces: r.cruces, zonas: r.zonas }; };
+      return datos;
+    },
+    // Quita o devuelve al mapa lo que se estaba planificando.
+    apartar(si) {
+      mapa.closePopup();
+      const poner = x => si ? x.remove() : x.addTo(mapa);
+      poner(capa); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
+      if (vista === 'agua') poner(capaAgua);
+      $('aviso-mapa').hidden = true;
+    }
+  });
   textoRodeo();
   textoCuanto();
   activar('A');

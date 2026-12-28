@@ -184,3 +184,43 @@ test('vuelta: quita los ramales de ida y vuelta y descuenta sus metros', () => {
   assert.ok(r.trechos.every(t => t.via === 'track'));
   assert.equal(Vuelta.repetido(r), 0);
 });
+
+const Seguir = require('../src/seguir.js');
+// Vuelta cuadrada de unos 4 km, con salida y llegada en el mismo sitio.
+const cuadro = Seguir.preparar([[42, 2], [42.009, 2], [42.009, 2.0121], [42, 2.0121], [42, 2]]);
+test('en una vuelta distingue la salida de la llegada', () => {
+  assert.ok(Seguir.ubicar(cuadro, [42.0001, 2]).avance < 50);
+  const fin = Seguir.ubicar(cuadro, [42, 2.0002], { avance: cuadro.total - 80, hora: 0 }, 5000);
+  assert.ok(cuadro.total - fin.avance < 40);
+  // Con la pantalla apagada toda la vuelta: ha dado tiempo a hacerla entera.
+  const tarde = Seguir.ubicar(cuadro, [42, 2.0001], { avance: 600, hora: 0 }, 3 * 3600e3);
+  assert.ok(cuadro.total - tarde.avance < 40);
+});
+test('en un camino de ida y vuelta sigue el avance y no salta', () => {
+  const l = Seguir.preparar([[42, 2], [42.02, 2], [42, 2]]);
+  let antes = null;
+  const paso = 0.0001, ida = Array.from({ length: 201 }, (_, i) => 42 + i * paso), todo = [...ida, ...ida.slice(0, -1).reverse()];
+  todo.forEach((lat, i) => {
+    const u = Seguir.ubicar(l, [lat, 2.00005], antes, i * 9000);
+    assert.ok(Math.abs(u.avance - i / 400 * l.total) < 60, `paso ${i}: ${u.avance}`);
+    antes = { avance: u.avance, hora: i * 9000 };
+  });
+});
+test('mide la distancia a la ruta y avisa según la precisión', () => {
+  const u = Seguir.ubicar(cuadro, [42.0045, 1.999]);
+  assert.ok(Math.abs(u.metros - 82.7) < 2);
+  assert.equal(Seguir.situacion(82, 10), 'fuera');
+  assert.equal(Seguir.situacion(82, 70), 'dentro');
+  assert.equal(Seguir.situacion(5, 900), 'imprecisa');
+  assert.equal(Seguir.situacion(9000, 10), 'lejos');
+});
+test('guarda el mapa de alrededor aunque los puntos estén separados', () => {
+  const b = Seguir.baldosas([[42, 2], [42, 2.1]]), z16 = b.filter(k => k.startsWith('16/')).map(k => +k.split('/')[1]);
+  const xs = [...new Set(z16)].sort((a, c) => a - c);
+  assert.equal(xs.length, xs[xs.length - 1] - xs[0] + 1);
+  assert.equal(new Set(b).size, b.length);
+});
+test('las flechas apuntan en el sentido de la marcha', () => {
+  const f = Seguir.flechas(cuadro, cuadro.total / 4).map(x => (Math.round(x.giro) + 360) % 360);
+  assert.deepEqual(f, [0, 90, 180, 270]);
+});
