@@ -2,7 +2,7 @@
 # Baja el OpenStreetMap de Cataluña (Geofabrik) y rehace puntos.json. Si algo falla, no toca lo que había.
 set -euo pipefail
 aqui=$(cd "$(dirname "$0")" && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-curl -fsSL --retry 3 --max-time 900 -o "$tmp/cat.osm.pbf" https://download.geofabrik.de/europe/spain/cataluna-latest.osm.pbf
+curl -fsSL --retry 6 --retry-delay 60 --retry-all-errors --connect-timeout 30 --max-time 900 -o "$tmp/cat.osm.pbf" https://download.geofabrik.de/europe/spain/cataluna-latest.osm.pbf
 python3 "$aqui/generar.py" "$tmp/cat.osm.pbf" "$tmp/puntos.json"
 # Un archivo a medias dejaría la web casi sin fuentes: se exige un mínimo y no perder más de una quinta parte.
 python3 - "$tmp/puntos.json" "$aqui/puntos.json" <<'P'
