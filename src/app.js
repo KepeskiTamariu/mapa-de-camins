@@ -228,6 +228,15 @@
         faltan = true;
         if (fallo.tipo === 'sin-camino' || fallo.tipo === 'sin-ruta' || !candidatas.length) break;
       }
+      // Lo señalizado puede alargar tanto la de menos carretera que se salga del rodeo: entonces se pide también sin esa preferencia.
+      const rapida = candidatas.find(r => r.nivel === 0);
+      if (nivel === 3 && res.ruta && rapida && res.ruta.segundos > rapida.segundos * (1 + Math.min(rodeo(), 0.3))) {
+        pintar();
+        const extra = '&profile:senal=0', otra = await pedirRuta(sitios, m, nivel, signal, extra);
+        if (mio !== turno) return;
+        // Su enlace va con puntos de guía, porque no se puede volver a pedir solo con el nivel.
+        if (otra.ruta) candidatas.push(Object.assign(otra.ruta, { nivel, extra, guiada: true })); else faltan = true;
+      }
       if (candidatas.length) pintar();
     }
     calculando = false;
@@ -300,7 +309,7 @@
     const ruta = actual.ruta;
     if (abierta) estado('');
     else if (circular) estado(calculando ? `Buscando más rutas circulares… (${hechas.length} probadas)` : faltan ? CORTE : '', !calculando && faltan);
-    else estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
+    else estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.filter(r => r.extra !== '&profile:senal=0').length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
     $('reintentar').hidden = calculando || !faltan;
     $('otras-vueltas').hidden = !circular || calculando || !!abierta;
     $('otras-opciones').hidden = circular || !abierta;

@@ -9,6 +9,9 @@ assign nivel = 2 # %nivel% | Evitar carretera | number
 # 1 = ha llovido: los vados salen muy caros.
 assign lluvia = 0 # %lluvia% | Ha llovido | number
 
+# 0 = no preferir los caminos senalizados.
+assign senal = 1 # %senal% | Preferir senalizados | number
+
 assign validForFoot 1
 assign turnInstructionMode 0
 assign downhillcost 0
@@ -16,7 +19,7 @@ assign downhillcutoff 1.5
 # Ventaja de los caminos senalizados (GR, PR, vias verdes...). BRouter no admite costes por debajo de 1:
 # se encarece todo lo demas por igual, carreteras y subidas incluidas, y asi la carretera no gana terreno.
 # La rapida no la usa, porque es la referencia de tiempo.
-assign ventaja = if equal nivel 0 then 1 else 1.2
+assign ventaja = if ( or equal nivel 0 equal senal 0 ) then 1 else if equal nivel 3 then 1.1 else 1.2
 
 assign uphillcost = multiply 7 ventaja
 assign uphillcutoff 1.5

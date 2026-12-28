@@ -9,12 +9,15 @@ assign nivel = 2 # %nivel% | Evitar carretera | number
 # 1 = ha llovido: los vados salen muy caros.
 assign lluvia = 0 # %lluvia% | Ha llovido | number
 
+# 0 = no preferir los caminos senalizados.
+assign senal = 1 # %senal% | Preferir senalizados | number
+
 assign validForBikes 1
 assign turnInstructionMode 0
 assign downhillcost 0
 assign downhillcutoff 1.5
 # Ventaja de las rutas de bici senalizadas y vias verdes, explicada en pie.brf.
-assign ventaja = if equal nivel 0 then 1 else 1.2
+assign ventaja = if ( or equal nivel 0 equal senal 0 ) then 1 else if equal nivel 3 then 1.1 else 1.2
 
 assign uphillcost = multiply 20 ventaja
 assign uphillcutoff 1.5
