@@ -135,3 +135,52 @@ test('prefiere un camino fiable a uno dudoso aunque ninguno tenga carretera', ()
 test('suma los metros de túnel', () => {
   assert.equal(Ruta.interpretar(geo([['2003000', '42000000', '250', 'highway=cycleway tunnel=yes', '']]), 'bici').tunel, 250);
 });
+
+const Vuelta = require('../src/vuelta.js');
+// Vuelta cuadrada inventada: "km" de largo, hacia un rumbo, con su subida.
+const cuadrada = (km, subida, rumbo = 0, mas = {}) => {
+  const l = km / 4 / 111.2, k = Math.cos(42 * Math.PI / 180), g = rumbo * Math.PI / 180, giro = (y, x) => [42 + y * Math.cos(g) - x * Math.sin(g), 2 + (y * Math.sin(g) + x * Math.cos(g)) / k];
+  return { coords: [giro(0, 0), giro(l, 0), giro(l, l), giro(0, l), giro(0, 0)], distancia: km * 1000, subida, segundos: km * 900 + subida * 5, prohibida: false,
+    carretera: 0, metros: { camino: km * 1000, calle: 0, tranquila: 0, trafico: 0 }, partes: [], trechos: [], ...mas };
+};
+test('vuelta: mide lo que se repite, en los dos sentidos', () => {
+  assert.equal(Vuelta.repetido(cuadrada(8, 0)), 0);
+  const iv = { coords: [[42, 2], [42.01, 2], [42, 2]] };
+  assert.ok(Math.abs(Vuelta.repetido(iv) - 1112) < 5);
+});
+test('vuelta: la dificultad depende de la cuesta y del terreno', () => {
+  assert.deepEqual([50, 300, 600].map(s => Vuelta.dificultad(cuadrada(10, s)).nivel), [0, 1, 2]);
+  assert.equal(Vuelta.dificultad(cuadrada(10, 50, 0, { trechos: [{ sac: 'mountain_hiking', metros: 2000 }] })).nivel, 1);
+});
+test('vuelta: enseña hasta tres, de más suave a más dura, y nunca una privada', () => {
+  const h = [[600, 0], [50, 90], [300, 180], [40, 270, { prohibida: true }]].map(([s, rumbo, mas]) => ({ rumbo, radio: 1500, ruta: cuadrada(10, s, rumbo, mas) }));
+  const e = Vuelta.elegir(h, { tipo: 'km', valor: 10 });
+  assert.deepEqual(e.rutas.map(r => r.subida), [50, 300, 600]);
+  assert.ok(e.exactas);
+  assert.equal(Vuelta.elegir(h, { tipo: 'km', valor: 30 }).rutas.length, 0);
+});
+test('vuelta: con tiempo no se pasa de lo pedido', () => {
+  const con = h => ({ rumbo: 0, radio: 1, ruta: { ...cuadrada(10, 50), segundos: h * 3600 } });
+  assert.equal(Vuelta.elegir([con(3.3)], { tipo: 'tiempo', valor: 3 }).exactas, false);
+  assert.equal(Vuelta.elegir([con(2.6)], { tipo: 'tiempo', valor: 3 }).exactas, true);
+});
+test('vuelta: corrige el tamaño hasta acertar y no pide sin fin', () => {
+  // Terreno inventado: cada rumbo da una vuelta distinta de larga para el mismo radio.
+  const objetivo = { tipo: 'km', valor: 12 }, factor = r => 5 + r / 40, hechas = [];
+  for (let p; (p = Vuelta.siguiente(hechas, objetivo));) hechas.push({ ...p, ruta: cuadrada(p.radio * factor(p.rumbo) / 1000, 60, p.rumbo) });
+  const { rutas, exactas } = Vuelta.elegir(hechas, objetivo);
+  assert.ok(exactas); assert.equal(rutas.length, 3); assert.ok(hechas.length <= Vuelta.MAX_PETICIONES);
+  const mal = [];
+  for (let p; (p = Vuelta.siguiente(mal, objetivo));) mal.push({ ...p, ruta: null });
+  assert.ok(mal.length <= Vuelta.MAX_PETICIONES);
+});
+test('vuelta: quita los ramales de ida y vuelta y descuenta sus metros', () => {
+  const P = [[2, 42, 100], [2.01, 42, 100], [2.01, 42.01, 100], [2.02, 42.01, 160], [2.01, 42.01, 100], [2, 42.01, 100], [2, 42, 100]], via = ['track', 'track', 'path', 'path', 'track', 'track'];
+  const filas = via.map((v, i) => [String(Math.round(P[i + 1][0] * 1e6)), String(Math.round(P[i + 1][1] * 1e6)), '1000', 'highway=' + v, i === 2 ? 'barrier=gate access=private' : '']);
+  const g = { features: [{ geometry: { coordinates: P }, properties: { 'track-length': '6000', 'filtered ascend': '60', 'total-time': '600', messages: [cab, ...filas] } }] };
+  assert.ok(Ruta.interpretar(g).prohibida);
+  const r = Ruta.interpretar(Vuelta.recortar(g));
+  assert.deepEqual([r.coords.length, Math.round(r.distancia), r.subida, r.prohibida], [5, 4000, 0, false]);
+  assert.ok(r.trechos.every(t => t.via === 'track'));
+  assert.equal(Vuelta.repetido(r), 0);
+});

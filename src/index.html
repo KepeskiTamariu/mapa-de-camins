@@ -11,6 +11,10 @@
 <body>
 <main class="panel">
   <div class="cabeza"><h1>Mapa de camins</h1><button id="borrar" class="texto" type="button">Borrar</button></div>
+  <div class="modos tipos" role="group" aria-label="Qué tipo de ruta">
+    <button id="tipo-ida" type="button" aria-pressed="true">De A a B</button>
+    <button id="tipo-vuelta" type="button" aria-pressed="false">Ruta circular</button>
+  </div>
   <div class="modos" role="group" aria-label="Cómo vas">
     <button id="modo-pie" type="button" aria-pressed="true">A pie</button>
     <button id="modo-bici" type="button" aria-pressed="false">En bici</button>
@@ -21,11 +25,21 @@
     <button id="volver" class="texto" type="button" hidden>Acabar en la salida</button>
     <button id="intercambiar" class="texto" type="button" hidden>Invertir recorrido</button>
   </div>
-  <div class="rodeo">
+  <div id="medida" class="rodeo" hidden>
+    <div class="modos" role="group" aria-label="Cómo pedir la vuelta">
+      <button id="por-tiempo" type="button" aria-pressed="true">Por tiempo</button>
+      <button id="por-km" type="button" aria-pressed="false">Por kilómetros</button>
+    </div>
+    <label for="cuanto" id="l-cuanto">Tiempo que tengo</label>
+    <output id="t-cuanto" class="cuanto" for="cuanto"></output>
+    <input id="cuanto" type="range">
+  </div>
+  <div class="rodeo" id="bloque-rodeo">
     <label for="rodeo">Rodeo que acepto para evitar carretera</label>
     <input id="rodeo" type="range" min="0" max="100" step="10" value="30">
     <output id="t-rodeo" for="rodeo"></output>
   </div>
+  <button id="buscar-vueltas" class="principal" type="button" hidden>Buscar rutas circulares</button>
   <div class="salida">
     <span>Salgo el</span>
     <input id="fecha" type="date" aria-label="Día de salida">
@@ -39,6 +53,7 @@
     <ul id="avisos" class="avisos"></ul>
     <div id="opciones" class="opciones"></div>
     <p id="nota-opciones" class="nota"></p>
+    <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
     <button id="gpx" class="principal" type="button">Descargar GPX para OsmAnd</button>
     <div class="modos vistas" role="group" aria-label="Qué colores ver en el mapa">
@@ -93,6 +108,7 @@
 <script id="perfil-bici" type="text/plain">/*PERFIL_BICI*/</script>
 <script>/*LEAFLET_JS*/</script>
 <script>/*RUTA*/</script>
+<script>/*VUELTA*/</script>
 <script>/*RIESGOS*/</script>
 <script>/*SOL*/</script>
 <script>/*APP*/</script>

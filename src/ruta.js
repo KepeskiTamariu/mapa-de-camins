@@ -157,7 +157,8 @@ const Ruta = (() => {
       trechos.push({
         puntos: puntos.slice(), inicio: km, metros: +fila[cDist], tipo: tp, via: via.highway || '', ritmo: ritmo(via),
         salva: (!!via.bridge && via.bridge !== 'no') || (!!via.tunnel && via.tunnel !== 'no'),
-        vado: vado(via) || '', vadoFin: vado(nodo) || ''
+        vado: vado(via) || '', vadoFin: vado(nodo) || '',
+        sac: via.sac_scale || '', mtb: via['mtb:scale'] || '', pista: via.tracktype || ''
       });
       const total = +fila[cDist], sinPuerta = confianza(via, {}, modo), conPuerta = confianza(via, nodo, modo);
       const cola = conPuerta.motivo !== sinPuerta.motivo && puntos.length > 2 ? Math.min(total, metrosEntre(...puntos.slice(-2))) : 0;
@@ -299,6 +300,6 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
+  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;

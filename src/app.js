@@ -24,6 +24,10 @@
   let puntos = [{ id: 'A' }, { id: 'B' }], activo = 'A', serie = 0;
   const buscarPunto = id => puntos.find(p => p.id === id);
   const puestos = () => puntos.filter(p => p.m);
+  // En una ruta circular solo hay salida; los demás puntos se guardan aquí por si se vuelve atrás.
+  let circular = false, guardados = [], hechas = [], tanda = 0, objetivo = null;
+  const cuanto = { tiempo: 3, km: { pie: 10, bici: 30 } };
+  let medida = 'tiempo';
   const completos = () => !!(puntos[0].m && puntos[puntos.length - 1].m);
   const letraDe = p => p.id === 'A' || p.id === 'B' ? p.id : String(puntos.indexOf(p));
   const nombreDe = p => p.id === 'A' ? 'la salida' : p.id === 'B' ? 'la llegada' : 'la parada ' + letraDe(p);
@@ -83,10 +87,10 @@
       if (p.m) p.m.setIcon(dibujoPin(p));
       return [f, lista];
     }));
-    $('anadir').hidden = puntos.length - 2 >= MAX_PARADAS;
+    $('anadir').hidden = circular || puntos.length - 2 >= MAX_PARADAS;
     $('anadir').textContent = puntos.length > 2 ? '+ Añadir otra parada' : '+ Añadir parada';
     $('volver').hidden = !puntos[0].m || !!puntos[puntos.length - 1].m;
-    $('intercambiar').hidden = !completos();
+    $('intercambiar').hidden = circular || !completos();
     marcar(activo);
   }
 
@@ -97,9 +101,10 @@
   function marcar(id) {
     activo = id;
     for (const f of document.querySelectorAll('#puntos form')) f.classList.toggle('activa', f.id === 'form-' + id);
-    for (const l of ['A', 'B']) $('tocar-' + l).setAttribute('aria-pressed', String(l === id));
+    for (const l of ['A', 'B']) if ($('tocar-' + l)) $('tocar-' + l).setAttribute('aria-pressed', String(l === id));
     mapa.getContainer().classList.toggle('eligiendo', !!id);
-    $('ayuda').textContent = id ? `Toca el mapa para poner ${nombreDe(buscarPunto(id))}, o búscala por su nombre.` : 'Arrastra cualquier punto para cambiar la ruta.';
+    $('ayuda').textContent = id ? `Toca el mapa para poner ${nombreDe(buscarPunto(id))}, o búscala por su nombre.` : circular ? 'Arrastra la salida para cambiarla de sitio.' : 'Arrastra cualquier punto para cambiar la ruta.';
+    $('buscar-vueltas').hidden = !circular;
   }
   function activar(id) { activo = id; pintarPuntos(); }
 
@@ -135,12 +140,14 @@
     clearTimeout(espera);
     turno++;
     if (control) control.abort();
-    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
+    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; hechas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
     limpiarRuta();
     if (!completos()) {
       subirPerfil(modo).catch(() => {});
       return estado('');
     }
+    // Una ruta circular son muchos cálculos: solo se empieza al pulsar el botón.
+    if (circular) { subirPerfil(modo).catch(() => {}); return estado(''); }
     estado('Calculando la primera ruta… puede tardar medio minuto.');
     espera = setTimeout(calcular, 500);
   }
@@ -175,7 +182,7 @@
         const texto = await r.text();
         let datos = null;
         try { datos = JSON.parse(texto); } catch { /* BRouter manda los errores como texto */ }
-        if (r.ok && datos && datos.features) return { ruta: Ruta.interpretar(datos, m) };
+        if (r.ok && datos && datos.features) return { ruta: Ruta.interpretar(circular ? Vuelta.recortar(datos) : datos, m) };
         // Un 500 vacío es que el servicio ya ha borrado nuestras reglas: se envían otra vez.
         fallo = Ruta.explicarError(r.status === 500 && !texto.trim() ? 'profile' : texto);
         if (fallo.tipo === 'sin-camino' || fallo.tipo === 'sin-ruta') return { fallo };
@@ -213,6 +220,42 @@
     else { estado(fallo.texto + (m === 'bici' && fallo.tipo === 'sin-ruta' ? ' A pie quizá sí se pueda.' : ''), true); $('reintentar').hidden = false; }
   }
 
+  async function calcularVueltas(otra) {
+    if (!puntos[0].m) { activar('A'); return estado('Primero pon la salida: tócala en el mapa o búscala por su nombre.', true); }
+    tanda = otra ? tanda + 1 : 0;
+    pedir();
+    const mio = turno, m = modo, q = puntos[0].m.getLatLng();
+    objetivo = { tipo: medida, valor: medida === 'tiempo' ? cuanto.tiempo : cuanto.km[m] };
+    control = new AbortController();
+    const { signal } = control;
+    calculando = true;
+    estado('Buscando rutas circulares… puede tardar un minuto o dos.');
+    let fallo = null, seguidos = 0;
+    for (let p; (p = Vuelta.siguiente(hechas, objetivo, m, tanda));) {
+      const extra = `&engineMode=4&roundTripDistance=${p.radio}&roundTripStartDirection=${p.rumbo}`;
+      const res = await pedirRuta([q], m, 3, signal, extra);
+      if (mio !== turno) return;
+      if (res.ruta) { Object.assign(res.ruta, { nivel: 3, extra, clase: `v${p.rumbo}-${p.radio}` }); seguidos = 0; }
+      else { fallo = res.fallo; faltan = true; if (fallo.tipo === 'sin-camino' || ++seguidos === 3) { hechas.push({ ...p, ruta: null }); break; } }
+      hechas.push({ ...p, ruta: res.ruta || null });
+      candidatas = hechas.map(h => h.ruta).filter(Boolean);
+      if (seleccion()) pintar();
+      else estado(`Buscando rutas circulares… (${hechas.length} probadas)`);
+    }
+    calculando = false;
+    if (seleccion()) return pintar();
+    estado(candidatas.length || !fallo ? 'No he encontrado ninguna ruta circular de esa medida desde aquí sin repetir mucho camino. Prueba con otra medida o mueve la salida.' : fallo.texto, true);
+    $('reintentar').hidden = !fallo;
+  }
+
+  // Lo que se enseña: { rutas: [{ clase, ruta, nombre }], fuera, rapida }, o null si no hay nada.
+  function seleccion() {
+    if (!circular) return Ruta.elegir(candidatas, rodeo(), modo);
+    const { rutas, exactas } = Vuelta.elegir(hechas, objetivo, modo);
+    return rutas.length ? { exactas, rutas: rutas.map(ruta => ({ clase: ruta.clase, ruta, nombre: `${Vuelta.dificultad(ruta, modo).nombre}, hacia el ${Vuelta.direccion(ruta)}` })) } : null;
+  }
+  const medidaTexto = () => objetivo.tipo === 'tiempo' ? Ruta.tiempoTexto(objetivo.valor * 3600) : objetivo.valor + ' km';
+
   const rodeo = () => +$('rodeo').value / 100;
   function textoRodeo() {
     const v = +$('rodeo').value;
@@ -222,15 +265,19 @@
   }
 
   function pintar() {
-    const sel = Ruta.elegir(candidatas, rodeo(), modo);
+    const sel = seleccion();
     if (!sel) return estado('Las rutas encontradas pasan por algún tramo privado o prohibido, así que no las enseño. Prueba a mover un punto.', true);
     const { rutas, fuera, rapida } = sel;
     if (lluvia) rutas.push({ clase: 'lluvia', ruta: lluvia });
-    const actual = rutas.find(x => x.clase === elegida) || rutas[rutas.length - 1];
+    const actual = rutas.find(x => x.clase === elegida) || rutas[circular ? 0 : rutas.length - 1];
     const ruta = actual.ruta;
-    estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
-    $('reintentar').hidden = calculando || !faltan;
+    if (circular) estado(calculando ? `Buscando más rutas circulares… (${hechas.length} probadas)` : '');
+    else estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
+    $('reintentar').hidden = circular || calculando || !faltan;
+    $('otras-vueltas').hidden = !circular || calculando;
 
+    // Mientras llegan vueltas nuevas y no se ha escogido ninguna, el mapa las sigue encuadrando.
+    if (circular && elegida === 'sin' && ruta !== dibujada) encuadrar = true;
     if (ruta !== dibujada) { foco = null; mapa.closePopup(); }
     dibujada = ruta;
     otras = rutas.filter(x => x !== actual);
@@ -267,17 +314,27 @@
       b.dataset.clase = x.clase;
       b.setAttribute('aria-pressed', String(x === actual));
       const poner = (clase, texto) => { const e = document.createElement('span'); e.className = clase; e.textContent = texto; b.append(e); };
-      poner('o-nombre', NOMBRE[x.clase]);
+      poner('o-nombre', x.nombre || NOMBRE[x.clase]);
       poner('o-carretera', dist(x.ruta.carretera) + ' de carretera');
-      const extra = x.ruta.segundos - rapida.segundos;
+      const extra = rapida ? x.ruta.segundos - rapida.segundos : 0;
       poner('o-datos', `${Ruta.tiempoTexto(x.ruta.segundos)}${extra >= 150 ? ' (+' + Ruta.tiempoTexto(extra) + ')' : ''} · ${dist(x.ruta.distancia)} · ${Math.round(x.ruta.subida)} m de subida${x.ruta.confianza[0] >= 100 ? ' · ' + dist(x.ruta.confianza[0]) + ' de confianza baja' : ''}`);
+      if (circular) {
+        const rep = Vuelta.repetido(x.ruta), { motivos } = Vuelta.dificultad(x.ruta, modo);
+        poner('o-datos', `${motivos.join(' y ').replace(/^./, c => c.toUpperCase())} · ${rep >= 100 ? 'repite ' + dist(rep) + ' de camino' : 'casi sin repetir camino'}`);
+      }
       b.addEventListener('click', () => escoger(x.clase));
       return b;
     }));
     if (conFoco) { const e = $('opciones').querySelector(`[data-clase="${conFoco}"]`); if (e) e.focus(); }
 
     let nota = '';
-    if (!calculando) {
+    if (circular) {
+      const hay = new Set(rutas.map(x => Vuelta.dificultad(x.ruta, modo).nivel)), faltas = Vuelta.NOMBRES.filter((_, i) => !hay.has(i)).map(x => x.toLowerCase());
+      if (!sel.exactas) nota = `No he encontrado ninguna que se ajuste bien a ${medidaTexto()}. Estas son las más cercanas.`;
+      if (!calculando && faltas.length) nota += ` No he encontrado ninguna ${faltas.join(' ni ')} en las que he probado desde aquí.`;
+      if (!calculando) nota += ' La dificultad sale de la subida y del terreno, no de lo larga que es.';
+      nota = nota.trim();
+    } else if (!calculando) {
       if (fuera) nota = `Con ${Ruta.tiempoTexto(fuera.segundos - rapida.segundos)} más que la rápida, la carretera bajaría a ${dist(fuera.carretera)}. Sube el rodeo para verla.`;
       else if (rutas.length - !!lluvia === 1 && !faltan) nota = 'Las otras opciones salen casi iguales, no quitan carretera o la cambian por caminos dudosos, así que solo enseño una.';
       else if (rutas.length - !!lluvia === 2 && !faltan) nota = 'Solo hay dos opciones que se diferencien de verdad.';
@@ -301,7 +358,7 @@
     if (encuadrar) {
       encuadrar = false;
       const movil = matchMedia('(max-width: 759px)').matches;
-      mapa.fitBounds(puestos().reduce((c, p) => c.extend(p.m.getLatLng()), L.latLngBounds(ruta.coords)), { padding: movil ? [30, 45] : [60, 60] });
+      mapa.fitBounds(puestos().reduce((c, p) => c.extend(p.m.getLatLng()), L.latLngBounds(circular ? rutas.flatMap(x => x.ruta.coords) : ruta.coords)), { padding: movil ? [30, 45] : [60, 60] });
     }
   }
 
@@ -367,7 +424,7 @@
       const nuevos = Riesgos.nogos(ultima, sitios.map(p => [p.lat, p.lng])).filter(x => !evitar.some(y => Riesgos.metros(x.p, y.p) < 15));
       if (!nuevos.length) break;
       evitar = evitar.concat(nuevos).slice(0, 90);
-      const res = await pedirRuta(sitios, m, base.nivel, control.signal, '&profile:lluvia=1&nogos=' + evitar.map(x => `${x.p[1].toFixed(5)},${x.p[0].toFixed(5)},${x.radio},${x.peso}`).join('%7C'));
+      const res = await pedirRuta(sitios, m, base.nivel, control.signal, (base.extra || '') + '&profile:lluvia=1&nogos=' + evitar.map(x => `${x.p[1].toFixed(5)},${x.p[0].toFixed(5)},${x.radio},${x.peso}`).join('%7C'));
       if (mio !== turno) return;
       if (!res.ruta) { fallo = true; break; }
       ultima = res.ruta; ultima.nivel = base.nivel;
@@ -381,9 +438,9 @@
     const masCarretera = pocaCarretera(mejor) ? '' : ` A cambio, tiene ${Ruta.distanciaTexto(mejor.carretera)} de carretera.`;
     buscandoLluvia = false;
     if (mejor !== base) {
-      const visible = Ruta.elegir(candidatas, rodeo(), modo).rutas.find(x => x.ruta === mejor), q = mejor.cruces.agua.length;
+      const visible = seleccion().rutas.find(x => x.ruta === mejor), q = mejor.cruces.agua.length;
       const cuantos = q ? q + (q === 1 ? ' posible cruce' : ' posibles cruces') + ' de riera' : 'sin cruces de riera conocidos';
-      if (visible) { elegida = visible.clase; textoLluvia = `La ruta "${NOMBRE[visible.clase]}" es la que menos agua cruza: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
+      if (visible) { elegida = visible.clase; textoLluvia = `La ruta "${visible.nombre || NOMBRE[visible.clase]}" es la que menos agua cruza: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
       else { lluvia = mejor; elegida = 'lluvia'; textoLluvia = `He encontrado una ruta con menos agua: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
       encuadrar = true;
     } else if (fallo) textoLluvia = 'No he podido completar la búsqueda. Vuelve a probar en un momento.';
@@ -407,7 +464,7 @@
       for (const x of ruta.cruces.rapidas) marcas.push({ p: x.p, nombre: 'Posible cruce de carretera rápida' + (x.nombre ? ': ' + x.nombre : '') });
     }
     const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
-    const titulo = (a && b ? `${a} - ${b}` : 'Mapa de camins') + (modo === 'bici' ? ' en bici' : ' a pie');
+    const titulo = (circular ? `Ruta circular${a ? ' desde ' + a : ''}` : a && b ? `${a} - ${b}` : 'Mapa de camins') + (modo === 'bici' ? ' en bici' : ' a pie');
     const url = URL.createObjectURL(new Blob([Ruta.gpx(ruta, titulo, marcas)], { type: 'application/gpx+xml' }));
     const e = Object.assign(document.createElement('a'), { href: url, download: titulo.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx' });
     document.body.append(e); e.click(); e.remove();
@@ -548,7 +605,7 @@
           Object.assign(document.createElement('small'), { textContent: partes.slice(1, 4).join(', ') }));
         b.addEventListener('click', () => {
           poner(letra, +s.lat, +s.lon, nombre);
-          if (!completos()) mapa.setView([+s.lat, +s.lon], 14);
+          if (circular || !completos()) mapa.setView([+s.lat, +s.lon], 14);
         });
         const li = document.createElement('li');
         li.append(b);
@@ -562,12 +619,13 @@
   }
 
   mapa.on('click', e => { if (activo) poner(activo, e.latlng.lat, e.latlng.lng); });
-  $('reintentar').addEventListener('click', pedir);
+  $('reintentar').addEventListener('click', () => circular ? calcularVueltas() : pedir());
   $('rodeo').addEventListener('input', () => { textoRodeo(); if (candidatas.length) pintar(); });
   for (const m of ['pie', 'bici']) $('modo-' + m).addEventListener('click', () => {
     if (modo === m) return;
     modo = m;
     for (const x of ['pie', 'bici']) $('modo-' + x).setAttribute('aria-pressed', String(x === m));
+    textoCuanto();
     pedir();
   });
   $('intercambiar').addEventListener('click', () => {
@@ -589,11 +647,52 @@
     const q = puntos[0].m.getLatLng();
     poner('B', q.lat, q.lng, puntos[0].texto);
   });
+  // Control de cuánto: horas o kilómetros, con topes que BRouter puede calcular.
+  function textoCuanto() {
+    const t = medida === 'tiempo', r = $('cuanto');
+    [r.min, r.max, r.step] = t ? [1, 8, 0.5] : modo === 'bici' ? [10, 80, 5] : [3, 30, 1];
+    r.value = t ? cuanto.tiempo : cuanto.km[modo];
+    $('l-cuanto').textContent = t ? 'Tiempo que tengo, sin pausas' : 'Kilómetros que quiero hacer';
+    $('t-cuanto').textContent = t ? Ruta.tiempoTexto(cuanto.tiempo * 3600) : cuanto.km[modo] + ' km';
+    r.setAttribute('aria-valuetext', $('t-cuanto').textContent);
+    for (const [id, si] of [['por-tiempo', t], ['por-km', !t]]) $(id).setAttribute('aria-pressed', String(si));
+  }
+  $('cuanto').addEventListener('input', () => {
+    if (medida === 'tiempo') cuanto.tiempo = +$('cuanto').value; else cuanto.km[modo] = +$('cuanto').value;
+    textoCuanto();
+    if (hechas.length || calculando) pedir();
+  });
+  for (const [id, m] of [['por-tiempo', 'tiempo'], ['por-km', 'km']]) $(id).addEventListener('click', () => {
+    if (medida === m) return;
+    medida = m; textoCuanto(); pedir();
+  });
+  for (const [id, si] of [['tipo-ida', false], ['tipo-vuelta', true]]) $(id).addEventListener('click', () => {
+    if (circular === si) return;
+    circular = si;
+    if (si) {
+      guardados = puntos.slice(1);
+      for (const p of guardados) if (p.m) p.m.remove();
+      puntos = [puntos[0]];
+    } else {
+      puntos = [puntos[0], ...(guardados.length ? guardados : [{ id: 'B' }])];
+      for (const p of puntos) if (p.m) p.m.addTo(mapa);
+      guardados = [];
+    }
+    $('tipo-ida').setAttribute('aria-pressed', String(!si));
+    $('tipo-vuelta').setAttribute('aria-pressed', String(si));
+    $('medida').hidden = !si;
+    $('bloque-rodeo').hidden = si;
+    activar(siguiente());
+    pedir();
+  });
+  $('buscar-vueltas').addEventListener('click', () => calcularVueltas());
+  $('otras-vueltas').addEventListener('click', () => calcularVueltas(true));
   $('foto').addEventListener('click', () => ponerFoto(!foto));
   for (const v of ['carretera', 'confianza', 'agua']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
     for (const p of puntos) if (p.m) p.m.remove();
-    puntos = [{ id: 'A' }, { id: 'B' }];
+    puntos = circular ? [{ id: 'A' }] : [{ id: 'A' }, { id: 'B' }];
+    guardados = [];
     pedir();
     activar('A');
   });
@@ -603,6 +702,7 @@
   $('fecha').value = [manana.getFullYear(), manana.getMonth() + 1, manana.getDate()].map(n => String(n).padStart(2, '0')).join('-');
   for (const id of ['fecha', 'hora']) $(id).addEventListener('input', () => { if (candidatas.length) pintar(); });
   textoRodeo();
+  textoCuanto();
   activar('A');
   subirPerfil(modo).catch(() => {});
 })();

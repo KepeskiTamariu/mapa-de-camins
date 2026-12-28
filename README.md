@@ -1,6 +1,6 @@
 # Mapa de camins
 
-Web para planificar rutas a pie y en bici por Cataluña con la mínima carretera posible. Versión de prueba.
+Web para planificar rutas a pie y en bici por Cataluña con la mínima carretera posible, de un sitio a otro o en ruta circular por tiempo o kilómetros. Versión de prueba.
 
 - No guarda ubicaciones. Envía los puntos a BRouter y las búsquedas a Nominatim; pide mapas de la zona al ICGC y al MITECO.
 - Las rutas son orientativas: compruébalas antes de salir.

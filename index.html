@@ -707,6 +707,9 @@ button:disabled { opacity: .5; cursor: wait; }
 .rodeo { margin: 10px 0 6px; }
 .rodeo label { font-weight: 600; font-size: 15px; }
 .rodeo input { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--azul); }
+.rodeo .cuanto { float: right; color: var(--tinta); font-size: 17px; font-weight: 700; }
+.tipos [aria-pressed=true] { background: var(--azul); border-color: var(--azul); }
+.ancho { width: 100%; margin-top: 8px; border-color: var(--azul); color: var(--azul); font-weight: 650; }
 .rodeo output { color: var(--suave); font-size: 14px; }
 .salida { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; font-size: 15px; }
 .salida input { min-height: 44px; padding: 0 6px; border: 1px solid #a9b3bd; border-radius: 8px; background: #fff; }
@@ -766,6 +769,10 @@ details[open] summary::before { transform: rotate(90deg); }
 <body>
 <main class="panel">
   <div class="cabeza"><h1>Mapa de camins</h1><button id="borrar" class="texto" type="button">Borrar</button></div>
+  <div class="modos tipos" role="group" aria-label="Qué tipo de ruta">
+    <button id="tipo-ida" type="button" aria-pressed="true">De A a B</button>
+    <button id="tipo-vuelta" type="button" aria-pressed="false">Ruta circular</button>
+  </div>
   <div class="modos" role="group" aria-label="Cómo vas">
     <button id="modo-pie" type="button" aria-pressed="true">A pie</button>
     <button id="modo-bici" type="button" aria-pressed="false">En bici</button>
@@ -776,11 +783,21 @@ details[open] summary::before { transform: rotate(90deg); }
     <button id="volver" class="texto" type="button" hidden>Acabar en la salida</button>
     <button id="intercambiar" class="texto" type="button" hidden>Invertir recorrido</button>
   </div>
-  <div class="rodeo">
+  <div id="medida" class="rodeo" hidden>
+    <div class="modos" role="group" aria-label="Cómo pedir la vuelta">
+      <button id="por-tiempo" type="button" aria-pressed="true">Por tiempo</button>
+      <button id="por-km" type="button" aria-pressed="false">Por kilómetros</button>
+    </div>
+    <label for="cuanto" id="l-cuanto">Tiempo que tengo</label>
+    <output id="t-cuanto" class="cuanto" for="cuanto"></output>
+    <input id="cuanto" type="range">
+  </div>
+  <div class="rodeo" id="bloque-rodeo">
     <label for="rodeo">Rodeo que acepto para evitar carretera</label>
     <input id="rodeo" type="range" min="0" max="100" step="10" value="30">
     <output id="t-rodeo" for="rodeo"></output>
   </div>
+  <button id="buscar-vueltas" class="principal" type="button" hidden>Buscar rutas circulares</button>
   <div class="salida">
     <span>Salgo el</span>
     <input id="fecha" type="date" aria-label="Día de salida">
@@ -794,6 +811,7 @@ details[open] summary::before { transform: rotate(90deg); }
     <ul id="avisos" class="avisos"></ul>
     <div id="opciones" class="opciones"></div>
     <p id="nota-opciones" class="nota"></p>
+    <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
     <button id="gpx" class="principal" type="button">Descargar GPX para OsmAnd</button>
     <div class="modos vistas" role="group" aria-label="Qué colores ver en el mapa">
@@ -1220,7 +1238,8 @@ const Ruta = (() => {
       trechos.push({
         puntos: puntos.slice(), inicio: km, metros: +fila[cDist], tipo: tp, via: via.highway || '', ritmo: ritmo(via),
         salva: (!!via.bridge && via.bridge !== 'no') || (!!via.tunnel && via.tunnel !== 'no'),
-        vado: vado(via) || '', vadoFin: vado(nodo) || ''
+        vado: vado(via) || '', vadoFin: vado(nodo) || '',
+        sac: via.sac_scale || '', mtb: via['mtb:scale'] || '', pista: via.tracktype || ''
       });
       const total = +fila[cDist], sinPuerta = confianza(via, {}, modo), conPuerta = confianza(via, nodo, modo);
       const cola = conPuerta.motivo !== sinPuerta.motivo && puntos.length > 2 ? Math.min(total, metrosEntre(...puntos.slice(-2))) : 0;
@@ -1362,9 +1381,181 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
+  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;
+</script>
+<script>// Rutas circulares: decide qué pedir a BRouter y qué vueltas enseñar. Sin mapa ni red, para poder probarlo aparte.
+const Vuelta = (Ruta => {
+  const MAX_PETICIONES = 10;
+  const NOMBRES = ['Fácil', 'Media', 'Difícil'];
+
+  // objetivo: { tipo: 'tiempo' (horas) | 'km', valor }.
+  const medida = (r, o) => o.tipo === 'tiempo' ? r.segundos / 3600 : r.distancia / 1000;
+  // Con tiempo se apunta algo por debajo: quien tiene 3 h prefiere que le sobre a que le falte.
+  const meta = o => o.valor * (o.tipo === 'tiempo' ? 0.93 : 1);
+  const MARGEN = { tiempo: [0.78, 1.05], km: [0.85, 1.15] };
+  const MARGEN_AMPLIO = { tiempo: [0.55, 1.3], km: [0.6, 1.4] };
+  const cabe = (r, o, margen = MARGEN) => { const x = medida(r, o) / o.valor; return x >= margen[o.tipo][0] && x <= margen[o.tipo][1]; };
+  const error = (r, o) => Math.abs(Math.log(medida(r, o) / meta(o)));
+
+  // Subida acumulada sin contar vaivenes de menos de 10 m, que suelen ser ruido.
+  function subidaDe(coords) {
+    let base = coords[0][2] || 0, total = 0;
+    for (const c of coords) {
+      const h = c[2] || 0;
+      if (h > base + 10) { total += h - base; base = h; } else if (h < base) base = h;
+    }
+    return total;
+  }
+
+  // BRouter pasa por unos puntos de guía y a veces entra a uno y sale por el mismo camino.
+  // Esos ramales de ida y vuelta no aportan nada: se quitan de la respuesta antes de interpretarla.
+  function recortar(geojson) {
+    const f = geojson.features[0], p = f.properties, coords = f.geometry.coordinates, [cab, ...filas] = p.messages;
+    const [cLon, cLat, cDist, cNodo] = ['Longitude', 'Latitude', 'Distance', 'NodeTags'].map(n => cab.indexOf(n));
+    const micro = c => [Math.round(c[0] * 1e6), Math.round(c[1] * 1e6)], igual = (a, b) => a[0] === b[0] && a[1] === b[1];
+    const metros = (a, b) => Ruta.metrosEntre([a[1], a[0]], [b[1], b[0]]);
+    // De qué fila es cada paso entre dos puntos seguidos.
+    const fila = [];
+    let i = 0;
+    filas.forEach((x, n) => {
+      const fin = [+x[cLon], +x[cLat]];
+      if (i >= coords.length - 1 || (+x[cDist] < 2 && igual(micro(coords[i]), fin) && n < filas.length - 1)) return;
+      do { i++; fila[i] = n; } while (i < coords.length - 1 && (n === filas.length - 1 || !igual(micro(coords[i]), fin)));
+    });
+    if (i !== coords.length - 1) return geojson; // no se entiende: se deja como está
+    const quedan = [0];
+    for (let k = 1; k < coords.length; k++) {
+      const u = quedan.length - 1;
+      if (igual(coords[k], coords[quedan[u]])) continue;
+      if (u && igual(coords[k], coords[quedan[u - 1]])) quedan.pop(); else quedan.push(k);
+    }
+    if (quedan.length === coords.length || quedan.length < 4) return geojson;
+    const nuevas = [], largo = filas.map(() => 0);
+    for (let k = 1; k < coords.length; k++) largo[fila[k]] += metros(coords[k - 1], coords[k]);
+    let total = 0;
+    for (let q = 1; q < quedan.length; q++) {
+      const k = quedan[q], n = fila[k], x = filas[n], m = metros(coords[k - 1], coords[k]) * (largo[n] ? +x[cDist] / largo[n] : 1);
+      let u = nuevas[nuevas.length - 1];
+      if (!u || u.n !== n || quedan[q - 1] !== k - 1) nuevas.push(u = { n, m: 0 });
+      u.m += m; u.k = k; total += m;
+    }
+    const recta = quedan.map(k => coords[k]), antes = subidaDe(coords), parte = total / Math.max(1, +p['track-length']);
+    const messages = [cab, ...nuevas.map(({ n, m, k }) => {
+      const x = filas[n].slice();
+      [x[cLon], x[cLat]] = micro(coords[k]).map(String);
+      x[cDist] = String(m);
+      if (fila[k + 1] === n) x[cNodo] = ''; // la puerta o el vado estaban más allá, en el trozo quitado
+      return x;
+    })];
+    return { ...geojson, features: [{ ...f, geometry: { ...f.geometry, coordinates: recta }, properties: { ...p, messages,
+      'track-length': String(Math.round(total)), 'filtered ascend': String(Math.round(+p['filtered ascend'] * (antes ? subidaDe(recta) / antes : 1))),
+      'total-time': String(Math.round(+p['total-time'] * parte)) } }] };
+  }
+
+  // Metros que se andan por segunda vez, en cualquier sentido.
+  function repetido(ruta) {
+    const vistos = new Set(), k = c => c[0] + ',' + c[1];
+    let metros = 0;
+    for (let i = 1; i < ruta.coords.length; i++) {
+      const a = k(ruta.coords[i - 1]), b = k(ruta.coords[i]), lado = a < b ? a + '|' + b : b + '|' + a;
+      if (a === b) continue;
+      if (vistos.has(lado)) metros += Ruta.metrosEntre(ruta.coords[i - 1], ruta.coords[i]);
+      vistos.add(lado);
+    }
+    return metros;
+  }
+
+  // Dificultad por la cuesta y el terreno, no por lo larga que es: eso ya lo elige la persona.
+  function dificultad(ruta, modo = 'pie') {
+    const cuesta = ruta.subida / Math.max(1, ruta.distancia / 1000);
+    const [c1, c2, s1, s2] = modo === 'bici' ? [10, 20, 500, 1200] : [20, 45, 400, 900];
+    const suma = f => ruta.trechos.reduce((a, t) => a + (f(t) ? t.metros : 0), 0);
+    let nivel = cuesta >= c2 || ruta.subida >= s2 ? 2 : cuesta >= c1 || ruta.subida >= s1 ? 1 : 0;
+    const motivos = [nivel === 2 ? 'mucha subida' : nivel === 1 ? 'algo de subida' : 'poca subida'];
+    const duro = modo === 'bici' ? suma(t => t.mtb && !/^0/.test(t.mtb) || /^grade[45]$/.test(t.pista)) : suma(t => t.sac === 'mountain_hiking');
+    if (duro >= 300) {
+      nivel = Math.max(nivel, 1);
+      motivos.push(`${Ruta.distanciaTexto(duro)} de ${modo === 'bici' ? 'firme irregular' : 'sendero de montaña'}`);
+    }
+    return { nivel, nombre: NOMBRES[nivel], motivos, cuesta };
+  }
+
+  // Hacia dónde queda el punto más lejano de la vuelta.
+  function direccion(ruta) {
+    const s = ruta.coords[0];
+    let lejos = s, max = 0;
+    for (const c of ruta.coords) { const m = Ruta.metrosEntre(s, c); if (m > max) { max = m; lejos = c; } }
+    const g = Math.atan2((lejos[1] - s[1]) * Math.cos(s[0] * Math.PI / 180), lejos[0] - s[0]) * 180 / Math.PI;
+    return ['norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste'][Math.round((g + 360) / 45) % 8];
+  }
+
+  const util = r => r && !r.prohibida && repetido(r) <= r.distancia * 0.25;
+  const distinta = (r, lista) => lista.every(x => Math.min(Ruta.compartido(r, x), Ruta.compartido(x, r)) < 0.6);
+  // Menos es mejor: poco que repetir, poca carretera, pocos caminos dudosos y cerca de lo pedido.
+  const nota = (r, o) => error(r, o) + 1.5 * repetido(r) / r.distancia + Ruta.peso(r) / r.distancia;
+
+  // hechas: [{ rumbo, radio, ruta }] (ruta null si falló). Devuelve hasta 3, de más suave a más dura.
+  function elegir(hechas, objetivo, modo = 'pie') {
+    const buenas = hechas.map(h => h.ruta).filter(util);
+    let lista = buenas.filter(r => cabe(r, objetivo)), exactas = true;
+    if (!lista.length) { exactas = false; lista = buenas.filter(r => cabe(r, objetivo, MARGEN_AMPLIO)); }
+    lista.sort((a, b) => nota(a, objetivo) - nota(b, objetivo));
+    const sel = [], nivel = r => dificultad(r, modo).nivel;
+    for (const n of [0, 1, 2]) { const r = lista.find(x => nivel(x) === n && distinta(x, sel)); if (r) sel.push(r); }
+    for (const r of lista) if (sel.length < 3 && !sel.includes(r) && distinta(r, sel)) sel.push(r);
+    sel.sort((a, b) => nivel(a) - nivel(b) || a.subida / a.distancia - b.subida / b.distancia);
+    return { rutas: sel, exactas };
+  }
+
+  // Siguiente petición, o null si ya basta. tanda: 0, 1, 2… gira los rumbos para dar vueltas nuevas.
+  function siguiente(hechas, objetivo, modo = 'pie', tanda = 0) {
+    if (hechas.length >= MAX_PETICIONES) return null;
+    const giro = [0, 45, 22, 67][tanda % 4];
+    const kmAprox = objetivo.tipo === 'km' ? objetivo.valor : meta(objetivo) * (modo === 'bici' ? 13 : 3.6);
+    const inicial = kmAprox * 1000 / (modo === 'bici' ? 5.3 : 5.5);
+    const limpio = (rumbo, radio) => ({ rumbo, radio: Math.round(Math.max(200, Math.min(radio, kmAprox * 1000 / 2.5))) });
+    const conRuta = hechas.filter(h => h.ruta);
+    for (const r of [0, 180, 90, 270]) {
+      const rumbo = r + giro;
+      if (hechas.some(h => h.rumbo === rumbo)) continue;
+      // Lo que ha salido en los otros rumbos dice si aquí los caminos dan más o menos vuelta.
+      const razones = conRuta.map(h => h.radio * meta(objetivo) / medida(h.ruta, objetivo)).sort((a, b) => a - b);
+      const media = razones.length ? razones[razones.length >> 1] : inicial;
+      return limpio(rumbo, Math.max(inicial * 0.35, Math.min(inicial * 1.8, media)));
+    }
+    const { rutas, exactas } = elegir(hechas, objetivo, modo);
+    const niveles = exactas ? rutas.map(r => dificultad(r, modo).nivel) : [];
+    // Con tres vueltas buenas basta, pero si son de la misma dificultad se busca un poco más.
+    if (exactas && rutas.length === 3 && (new Set(niveles).size > 1 || hechas.length >= 7)) return null;
+    const pendientes = [];
+    for (const rumbo of new Set(hechas.map(h => h.rumbo))) {
+      const suyas = hechas.filter(h => h.rumbo === rumbo), ultima = suyas[suyas.length - 1];
+      // Si ya dio la medida pedida pero repite camino, cambiar el tamaño no lo arregla: se gira más abajo.
+      if (suyas.length >= 3 || suyas.some(h => h.ruta && cabe(h.ruta, objetivo))) continue;
+      const con = suyas.filter(h => h.ruta).sort((a, b) => error(a.ruta, objetivo) - error(b.ruta, objetivo))[0];
+      if (!con) { pendientes.push({ rumbo, radio: ultima.radio * 0.7, orden: 3 }); continue; }
+      const base = con.radio * Math.max(0.35, Math.min(2.5, meta(objetivo) / medida(con.ruta, objetivo)));
+      const probado = suyas.some(h => Math.abs(h.radio / base - 1) < 0.04);
+      pendientes.push({ rumbo, radio: probado ? base * (suyas.length % 2 ? 0.85 : 1.15) : base,
+        orden: error(con.ruta, objetivo) + (niveles.includes(dificultad(con.ruta, modo).nivel) ? 1 : 0) + suyas.length * 0.3 });
+    }
+    if (!pendientes.length) {
+      // Todos los rumbos han dado algo, pero parecido: se prueba en medio.
+      for (const d of [45, 225, 135, 315]) if (!hechas.some(h => h.rumbo === (d + giro) % 360)) {
+        const b = conRuta[conRuta.length - 1];
+        return b ? limpio((d + giro) % 360, b.radio * Math.max(0.35, Math.min(2.5, meta(objetivo) / medida(b.ruta, objetivo)))) : null;
+      }
+      return null;
+    }
+    const p = pendientes.sort((a, b) => a.orden - b.orden)[0];
+    return limpio(p.rumbo, p.radio);
+  }
+
+  return { MAX_PETICIONES, NOMBRES, medida, recortar, repetido, dificultad, direccion, elegir, siguiente };
+})(typeof module !== 'undefined' ? require('./ruta.js') : Ruta);
+if (typeof module !== 'undefined') module.exports = Vuelta;
 </script>
 <script>// Busca en el mapa del ICGC los cruces con rieras y carreteras rápidas. Sin red: recibe las teselas ya descargadas.
 const Riesgos = (() => {
@@ -1610,6 +1801,10 @@ if (typeof module !== 'undefined') module.exports = Sol;
   let puntos = [{ id: 'A' }, { id: 'B' }], activo = 'A', serie = 0;
   const buscarPunto = id => puntos.find(p => p.id === id);
   const puestos = () => puntos.filter(p => p.m);
+  // En una ruta circular solo hay salida; los demás puntos se guardan aquí por si se vuelve atrás.
+  let circular = false, guardados = [], hechas = [], tanda = 0, objetivo = null;
+  const cuanto = { tiempo: 3, km: { pie: 10, bici: 30 } };
+  let medida = 'tiempo';
   const completos = () => !!(puntos[0].m && puntos[puntos.length - 1].m);
   const letraDe = p => p.id === 'A' || p.id === 'B' ? p.id : String(puntos.indexOf(p));
   const nombreDe = p => p.id === 'A' ? 'la salida' : p.id === 'B' ? 'la llegada' : 'la parada ' + letraDe(p);
@@ -1669,10 +1864,10 @@ if (typeof module !== 'undefined') module.exports = Sol;
       if (p.m) p.m.setIcon(dibujoPin(p));
       return [f, lista];
     }));
-    $('anadir').hidden = puntos.length - 2 >= MAX_PARADAS;
+    $('anadir').hidden = circular || puntos.length - 2 >= MAX_PARADAS;
     $('anadir').textContent = puntos.length > 2 ? '+ Añadir otra parada' : '+ Añadir parada';
     $('volver').hidden = !puntos[0].m || !!puntos[puntos.length - 1].m;
-    $('intercambiar').hidden = !completos();
+    $('intercambiar').hidden = circular || !completos();
     marcar(activo);
   }
 
@@ -1683,9 +1878,10 @@ if (typeof module !== 'undefined') module.exports = Sol;
   function marcar(id) {
     activo = id;
     for (const f of document.querySelectorAll('#puntos form')) f.classList.toggle('activa', f.id === 'form-' + id);
-    for (const l of ['A', 'B']) $('tocar-' + l).setAttribute('aria-pressed', String(l === id));
+    for (const l of ['A', 'B']) if ($('tocar-' + l)) $('tocar-' + l).setAttribute('aria-pressed', String(l === id));
     mapa.getContainer().classList.toggle('eligiendo', !!id);
-    $('ayuda').textContent = id ? `Toca el mapa para poner ${nombreDe(buscarPunto(id))}, o búscala por su nombre.` : 'Arrastra cualquier punto para cambiar la ruta.';
+    $('ayuda').textContent = id ? `Toca el mapa para poner ${nombreDe(buscarPunto(id))}, o búscala por su nombre.` : circular ? 'Arrastra la salida para cambiarla de sitio.' : 'Arrastra cualquier punto para cambiar la ruta.';
+    $('buscar-vueltas').hidden = !circular;
   }
   function activar(id) { activo = id; pintarPuntos(); }
 
@@ -1721,12 +1917,14 @@ if (typeof module !== 'undefined') module.exports = Sol;
     clearTimeout(espera);
     turno++;
     if (control) control.abort();
-    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
+    lluvia = null; buscandoLluvia = false; textoLluvia = ''; candidatas = []; hechas = []; elegida = 'sin'; faltan = false; encuadrar = true; calculando = false;
     limpiarRuta();
     if (!completos()) {
       subirPerfil(modo).catch(() => {});
       return estado('');
     }
+    // Una ruta circular son muchos cálculos: solo se empieza al pulsar el botón.
+    if (circular) { subirPerfil(modo).catch(() => {}); return estado(''); }
     estado('Calculando la primera ruta… puede tardar medio minuto.');
     espera = setTimeout(calcular, 500);
   }
@@ -1761,7 +1959,7 @@ if (typeof module !== 'undefined') module.exports = Sol;
         const texto = await r.text();
         let datos = null;
         try { datos = JSON.parse(texto); } catch { /* BRouter manda los errores como texto */ }
-        if (r.ok && datos && datos.features) return { ruta: Ruta.interpretar(datos, m) };
+        if (r.ok && datos && datos.features) return { ruta: Ruta.interpretar(circular ? Vuelta.recortar(datos) : datos, m) };
         // Un 500 vacío es que el servicio ya ha borrado nuestras reglas: se envían otra vez.
         fallo = Ruta.explicarError(r.status === 500 && !texto.trim() ? 'profile' : texto);
         if (fallo.tipo === 'sin-camino' || fallo.tipo === 'sin-ruta') return { fallo };
@@ -1799,6 +1997,42 @@ if (typeof module !== 'undefined') module.exports = Sol;
     else { estado(fallo.texto + (m === 'bici' && fallo.tipo === 'sin-ruta' ? ' A pie quizá sí se pueda.' : ''), true); $('reintentar').hidden = false; }
   }
 
+  async function calcularVueltas(otra) {
+    if (!puntos[0].m) { activar('A'); return estado('Primero pon la salida: tócala en el mapa o búscala por su nombre.', true); }
+    tanda = otra ? tanda + 1 : 0;
+    pedir();
+    const mio = turno, m = modo, q = puntos[0].m.getLatLng();
+    objetivo = { tipo: medida, valor: medida === 'tiempo' ? cuanto.tiempo : cuanto.km[m] };
+    control = new AbortController();
+    const { signal } = control;
+    calculando = true;
+    estado('Buscando rutas circulares… puede tardar un minuto o dos.');
+    let fallo = null, seguidos = 0;
+    for (let p; (p = Vuelta.siguiente(hechas, objetivo, m, tanda));) {
+      const extra = `&engineMode=4&roundTripDistance=${p.radio}&roundTripStartDirection=${p.rumbo}`;
+      const res = await pedirRuta([q], m, 3, signal, extra);
+      if (mio !== turno) return;
+      if (res.ruta) { Object.assign(res.ruta, { nivel: 3, extra, clase: `v${p.rumbo}-${p.radio}` }); seguidos = 0; }
+      else { fallo = res.fallo; faltan = true; if (fallo.tipo === 'sin-camino' || ++seguidos === 3) { hechas.push({ ...p, ruta: null }); break; } }
+      hechas.push({ ...p, ruta: res.ruta || null });
+      candidatas = hechas.map(h => h.ruta).filter(Boolean);
+      if (seleccion()) pintar();
+      else estado(`Buscando rutas circulares… (${hechas.length} probadas)`);
+    }
+    calculando = false;
+    if (seleccion()) return pintar();
+    estado(candidatas.length || !fallo ? 'No he encontrado ninguna ruta circular de esa medida desde aquí sin repetir mucho camino. Prueba con otra medida o mueve la salida.' : fallo.texto, true);
+    $('reintentar').hidden = !fallo;
+  }
+
+  // Lo que se enseña: { rutas: [{ clase, ruta, nombre }], fuera, rapida }, o null si no hay nada.
+  function seleccion() {
+    if (!circular) return Ruta.elegir(candidatas, rodeo(), modo);
+    const { rutas, exactas } = Vuelta.elegir(hechas, objetivo, modo);
+    return rutas.length ? { exactas, rutas: rutas.map(ruta => ({ clase: ruta.clase, ruta, nombre: `${Vuelta.dificultad(ruta, modo).nombre}, hacia el ${Vuelta.direccion(ruta)}` })) } : null;
+  }
+  const medidaTexto = () => objetivo.tipo === 'tiempo' ? Ruta.tiempoTexto(objetivo.valor * 3600) : objetivo.valor + ' km';
+
   const rodeo = () => +$('rodeo').value / 100;
   function textoRodeo() {
     const v = +$('rodeo').value;
@@ -1808,15 +2042,19 @@ if (typeof module !== 'undefined') module.exports = Sol;
   }
 
   function pintar() {
-    const sel = Ruta.elegir(candidatas, rodeo(), modo);
+    const sel = seleccion();
     if (!sel) return estado('Las rutas encontradas pasan por algún tramo privado o prohibido, así que no las enseño. Prueba a mover un punto.', true);
     const { rutas, fuera, rapida } = sel;
     if (lluvia) rutas.push({ clase: 'lluvia', ruta: lluvia });
-    const actual = rutas.find(x => x.clase === elegida) || rutas[rutas.length - 1];
+    const actual = rutas.find(x => x.clase === elegida) || rutas[circular ? 0 : rutas.length - 1];
     const ruta = actual.ruta;
-    estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
-    $('reintentar').hidden = calculando || !faltan;
+    if (circular) estado(calculando ? `Buscando más rutas circulares… (${hechas.length} probadas)` : '');
+    else estado(calculando ? `Buscando opciones con menos carretera… (${candidatas.length} de ${NIVELES.length})` : faltan ? 'No he podido calcular todas las opciones. Puede faltar alguna.' : '');
+    $('reintentar').hidden = circular || calculando || !faltan;
+    $('otras-vueltas').hidden = !circular || calculando;
 
+    // Mientras llegan vueltas nuevas y no se ha escogido ninguna, el mapa las sigue encuadrando.
+    if (circular && elegida === 'sin' && ruta !== dibujada) encuadrar = true;
     if (ruta !== dibujada) { foco = null; mapa.closePopup(); }
     dibujada = ruta;
     otras = rutas.filter(x => x !== actual);
@@ -1853,17 +2091,27 @@ if (typeof module !== 'undefined') module.exports = Sol;
       b.dataset.clase = x.clase;
       b.setAttribute('aria-pressed', String(x === actual));
       const poner = (clase, texto) => { const e = document.createElement('span'); e.className = clase; e.textContent = texto; b.append(e); };
-      poner('o-nombre', NOMBRE[x.clase]);
+      poner('o-nombre', x.nombre || NOMBRE[x.clase]);
       poner('o-carretera', dist(x.ruta.carretera) + ' de carretera');
-      const extra = x.ruta.segundos - rapida.segundos;
+      const extra = rapida ? x.ruta.segundos - rapida.segundos : 0;
       poner('o-datos', `${Ruta.tiempoTexto(x.ruta.segundos)}${extra >= 150 ? ' (+' + Ruta.tiempoTexto(extra) + ')' : ''} · ${dist(x.ruta.distancia)} · ${Math.round(x.ruta.subida)} m de subida${x.ruta.confianza[0] >= 100 ? ' · ' + dist(x.ruta.confianza[0]) + ' de confianza baja' : ''}`);
+      if (circular) {
+        const rep = Vuelta.repetido(x.ruta), { motivos } = Vuelta.dificultad(x.ruta, modo);
+        poner('o-datos', `${motivos.join(' y ').replace(/^./, c => c.toUpperCase())} · ${rep >= 100 ? 'repite ' + dist(rep) + ' de camino' : 'casi sin repetir camino'}`);
+      }
       b.addEventListener('click', () => escoger(x.clase));
       return b;
     }));
     if (conFoco) { const e = $('opciones').querySelector(`[data-clase="${conFoco}"]`); if (e) e.focus(); }
 
     let nota = '';
-    if (!calculando) {
+    if (circular) {
+      const hay = new Set(rutas.map(x => Vuelta.dificultad(x.ruta, modo).nivel)), faltas = Vuelta.NOMBRES.filter((_, i) => !hay.has(i)).map(x => x.toLowerCase());
+      if (!sel.exactas) nota = `No he encontrado ninguna que se ajuste bien a ${medidaTexto()}. Estas son las más cercanas.`;
+      if (!calculando && faltas.length) nota += ` No he encontrado ninguna ${faltas.join(' ni ')} en las que he probado desde aquí.`;
+      if (!calculando) nota += ' La dificultad sale de la subida y del terreno, no de lo larga que es.';
+      nota = nota.trim();
+    } else if (!calculando) {
       if (fuera) nota = `Con ${Ruta.tiempoTexto(fuera.segundos - rapida.segundos)} más que la rápida, la carretera bajaría a ${dist(fuera.carretera)}. Sube el rodeo para verla.`;
       else if (rutas.length - !!lluvia === 1 && !faltan) nota = 'Las otras opciones salen casi iguales, no quitan carretera o la cambian por caminos dudosos, así que solo enseño una.';
       else if (rutas.length - !!lluvia === 2 && !faltan) nota = 'Solo hay dos opciones que se diferencien de verdad.';
@@ -1887,7 +2135,7 @@ if (typeof module !== 'undefined') module.exports = Sol;
     if (encuadrar) {
       encuadrar = false;
       const movil = matchMedia('(max-width: 759px)').matches;
-      mapa.fitBounds(puestos().reduce((c, p) => c.extend(p.m.getLatLng()), L.latLngBounds(ruta.coords)), { padding: movil ? [30, 45] : [60, 60] });
+      mapa.fitBounds(puestos().reduce((c, p) => c.extend(p.m.getLatLng()), L.latLngBounds(circular ? rutas.flatMap(x => x.ruta.coords) : ruta.coords)), { padding: movil ? [30, 45] : [60, 60] });
     }
   }
 
@@ -1953,7 +2201,7 @@ if (typeof module !== 'undefined') module.exports = Sol;
       const nuevos = Riesgos.nogos(ultima, sitios.map(p => [p.lat, p.lng])).filter(x => !evitar.some(y => Riesgos.metros(x.p, y.p) < 15));
       if (!nuevos.length) break;
       evitar = evitar.concat(nuevos).slice(0, 90);
-      const res = await pedirRuta(sitios, m, base.nivel, control.signal, '&profile:lluvia=1&nogos=' + evitar.map(x => `${x.p[1].toFixed(5)},${x.p[0].toFixed(5)},${x.radio},${x.peso}`).join('%7C'));
+      const res = await pedirRuta(sitios, m, base.nivel, control.signal, (base.extra || '') + '&profile:lluvia=1&nogos=' + evitar.map(x => `${x.p[1].toFixed(5)},${x.p[0].toFixed(5)},${x.radio},${x.peso}`).join('%7C'));
       if (mio !== turno) return;
       if (!res.ruta) { fallo = true; break; }
       ultima = res.ruta; ultima.nivel = base.nivel;
@@ -1967,9 +2215,9 @@ if (typeof module !== 'undefined') module.exports = Sol;
     const masCarretera = pocaCarretera(mejor) ? '' : ` A cambio, tiene ${Ruta.distanciaTexto(mejor.carretera)} de carretera.`;
     buscandoLluvia = false;
     if (mejor !== base) {
-      const visible = Ruta.elegir(candidatas, rodeo(), modo).rutas.find(x => x.ruta === mejor), q = mejor.cruces.agua.length;
+      const visible = seleccion().rutas.find(x => x.ruta === mejor), q = mejor.cruces.agua.length;
       const cuantos = q ? q + (q === 1 ? ' posible cruce' : ' posibles cruces') + ' de riera' : 'sin cruces de riera conocidos';
-      if (visible) { elegida = visible.clase; textoLluvia = `La ruta "${NOMBRE[visible.clase]}" es la que menos agua cruza: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
+      if (visible) { elegida = visible.clase; textoLluvia = `La ruta "${visible.nombre || NOMBRE[visible.clase]}" es la que menos agua cruza: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
       else { lluvia = mejor; elegida = 'lluvia'; textoLluvia = `He encontrado una ruta con menos agua: ${cuantos}. La anterior tenía ${base.cruces.agua.length}.${masCarretera}`; }
       encuadrar = true;
     } else if (fallo) textoLluvia = 'No he podido completar la búsqueda. Vuelve a probar en un momento.';
@@ -1993,7 +2241,7 @@ if (typeof module !== 'undefined') module.exports = Sol;
       for (const x of ruta.cruces.rapidas) marcas.push({ p: x.p, nombre: 'Posible cruce de carretera rápida' + (x.nombre ? ': ' + x.nombre : '') });
     }
     const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
-    const titulo = (a && b ? `${a} - ${b}` : 'Mapa de camins') + (modo === 'bici' ? ' en bici' : ' a pie');
+    const titulo = (circular ? `Ruta circular${a ? ' desde ' + a : ''}` : a && b ? `${a} - ${b}` : 'Mapa de camins') + (modo === 'bici' ? ' en bici' : ' a pie');
     const url = URL.createObjectURL(new Blob([Ruta.gpx(ruta, titulo, marcas)], { type: 'application/gpx+xml' }));
     const e = Object.assign(document.createElement('a'), { href: url, download: titulo.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx' });
     document.body.append(e); e.click(); e.remove();
@@ -2134,7 +2382,7 @@ if (typeof module !== 'undefined') module.exports = Sol;
           Object.assign(document.createElement('small'), { textContent: partes.slice(1, 4).join(', ') }));
         b.addEventListener('click', () => {
           poner(letra, +s.lat, +s.lon, nombre);
-          if (!completos()) mapa.setView([+s.lat, +s.lon], 14);
+          if (circular || !completos()) mapa.setView([+s.lat, +s.lon], 14);
         });
         const li = document.createElement('li');
         li.append(b);
@@ -2148,12 +2396,13 @@ if (typeof module !== 'undefined') module.exports = Sol;
   }
 
   mapa.on('click', e => { if (activo) poner(activo, e.latlng.lat, e.latlng.lng); });
-  $('reintentar').addEventListener('click', pedir);
+  $('reintentar').addEventListener('click', () => circular ? calcularVueltas() : pedir());
   $('rodeo').addEventListener('input', () => { textoRodeo(); if (candidatas.length) pintar(); });
   for (const m of ['pie', 'bici']) $('modo-' + m).addEventListener('click', () => {
     if (modo === m) return;
     modo = m;
     for (const x of ['pie', 'bici']) $('modo-' + x).setAttribute('aria-pressed', String(x === m));
+    textoCuanto();
     pedir();
   });
   $('intercambiar').addEventListener('click', () => {
@@ -2175,11 +2424,52 @@ if (typeof module !== 'undefined') module.exports = Sol;
     const q = puntos[0].m.getLatLng();
     poner('B', q.lat, q.lng, puntos[0].texto);
   });
+  // Control de cuánto: horas o kilómetros, con topes que BRouter puede calcular.
+  function textoCuanto() {
+    const t = medida === 'tiempo', r = $('cuanto');
+    [r.min, r.max, r.step] = t ? [1, 8, 0.5] : modo === 'bici' ? [10, 80, 5] : [3, 30, 1];
+    r.value = t ? cuanto.tiempo : cuanto.km[modo];
+    $('l-cuanto').textContent = t ? 'Tiempo que tengo, sin pausas' : 'Kilómetros que quiero hacer';
+    $('t-cuanto').textContent = t ? Ruta.tiempoTexto(cuanto.tiempo * 3600) : cuanto.km[modo] + ' km';
+    r.setAttribute('aria-valuetext', $('t-cuanto').textContent);
+    for (const [id, si] of [['por-tiempo', t], ['por-km', !t]]) $(id).setAttribute('aria-pressed', String(si));
+  }
+  $('cuanto').addEventListener('input', () => {
+    if (medida === 'tiempo') cuanto.tiempo = +$('cuanto').value; else cuanto.km[modo] = +$('cuanto').value;
+    textoCuanto();
+    if (hechas.length || calculando) pedir();
+  });
+  for (const [id, m] of [['por-tiempo', 'tiempo'], ['por-km', 'km']]) $(id).addEventListener('click', () => {
+    if (medida === m) return;
+    medida = m; textoCuanto(); pedir();
+  });
+  for (const [id, si] of [['tipo-ida', false], ['tipo-vuelta', true]]) $(id).addEventListener('click', () => {
+    if (circular === si) return;
+    circular = si;
+    if (si) {
+      guardados = puntos.slice(1);
+      for (const p of guardados) if (p.m) p.m.remove();
+      puntos = [puntos[0]];
+    } else {
+      puntos = [puntos[0], ...(guardados.length ? guardados : [{ id: 'B' }])];
+      for (const p of puntos) if (p.m) p.m.addTo(mapa);
+      guardados = [];
+    }
+    $('tipo-ida').setAttribute('aria-pressed', String(!si));
+    $('tipo-vuelta').setAttribute('aria-pressed', String(si));
+    $('medida').hidden = !si;
+    $('bloque-rodeo').hidden = si;
+    activar(siguiente());
+    pedir();
+  });
+  $('buscar-vueltas').addEventListener('click', () => calcularVueltas());
+  $('otras-vueltas').addEventListener('click', () => calcularVueltas(true));
   $('foto').addEventListener('click', () => ponerFoto(!foto));
   for (const v of ['carretera', 'confianza', 'agua']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
     for (const p of puntos) if (p.m) p.m.remove();
-    puntos = [{ id: 'A' }, { id: 'B' }];
+    puntos = circular ? [{ id: 'A' }] : [{ id: 'A' }, { id: 'B' }];
+    guardados = [];
     pedir();
     activar('A');
   });
@@ -2189,6 +2479,7 @@ if (typeof module !== 'undefined') module.exports = Sol;
   $('fecha').value = [manana.getFullYear(), manana.getMonth() + 1, manana.getDate()].map(n => String(n).padStart(2, '0')).join('-');
   for (const id of ['fecha', 'hora']) $(id).addEventListener('input', () => { if (candidatas.length) pintar(); });
   textoRodeo();
+  textoCuanto();
   activar('A');
   subirPerfil(modo).catch(() => {});
 })();
