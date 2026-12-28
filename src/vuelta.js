@@ -7,7 +7,7 @@ const Vuelta = (Ruta => {
   const medida = (r, o) => o.tipo === 'tiempo' ? r.segundos / 3600 : r.distancia / 1000;
   // Con tiempo se apunta algo por debajo: quien tiene 3 h prefiere que le sobre a que le falte.
   const meta = o => o.valor * (o.tipo === 'tiempo' ? 0.93 : 1);
-  const MARGEN = { tiempo: [0.78, 1.05], km: [0.85, 1.15] };
+  const MARGEN = { tiempo: [0.75, 1.07], km: [0.85, 1.15] };
   const MARGEN_AMPLIO = { tiempo: [0.55, 1.3], km: [0.6, 1.4] };
   const cabe = (r, o, margen = MARGEN) => { const x = medida(r, o) / o.valor; return x >= margen[o.tipo][0] && x <= margen[o.tipo][1]; };
   const error = (r, o) => Math.abs(Math.log(medida(r, o) / meta(o)));
