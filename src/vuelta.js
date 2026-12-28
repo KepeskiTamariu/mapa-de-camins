@@ -26,7 +26,7 @@ const Vuelta = (Ruta => {
   // Esos ramales de ida y vuelta no aportan nada: se quitan de la respuesta antes de interpretarla.
   function recortar(geojson) {
     const f = geojson.features[0], p = f.properties, coords = f.geometry.coordinates, [cab, ...filas] = p.messages;
-    const [cLon, cLat, cDist, cNodo] = ['Longitude', 'Latitude', 'Distance', 'NodeTags'].map(n => cab.indexOf(n));
+    const [cLon, cLat, cDist, cNodo, cHora] = ['Longitude', 'Latitude', 'Distance', 'NodeTags', 'Time'].map(n => cab.indexOf(n));
     const micro = c => [Math.round(c[0] * 1e6), Math.round(c[1] * 1e6)], igual = (a, b) => a[0] === b[0] && a[1] === b[1];
     const metros = (a, b) => Ruta.metrosEntre([a[1], a[0]], [b[1], b[0]]);
     // De qué fila es cada paso entre dos puntos seguidos.
@@ -55,10 +55,13 @@ const Vuelta = (Ruta => {
       u.m += m; u.k = k; total += m;
     }
     const recta = quedan.map(k => coords[k]), antes = subidaDe(coords), parte = total / Math.max(1, +p['track-length']);
+    let reloj = 0;
     const messages = [cab, ...nuevas.map(({ n, m, k }) => {
       const x = filas[n].slice();
       [x[cLon], x[cLat]] = micro(coords[k]).map(String);
       x[cDist] = String(m);
+      // La hora va acumulada: se rehace con la parte de cada fila que queda.
+      if (cHora >= 0) { reloj += (+filas[n][cHora] - (n ? +filas[n - 1][cHora] : 0)) * Math.min(1, m / (+filas[n][cDist] || 1)); x[cHora] = String(reloj); }
       if (fila[k + 1] === n) x[cNodo] = ''; // la puerta o el vado estaban más allá, en el trozo quitado
       return x;
     })];
@@ -87,6 +90,10 @@ const Vuelta = (Ruta => {
     const suma = f => ruta.trechos.reduce((a, t) => a + (f(t) ? t.metros : 0), 0);
     let nivel = cuesta >= c2 || ruta.subida >= s2 ? 2 : cuesta >= c1 || ruta.subida >= s1 ? 1 : 0;
     const motivos = [nivel === 2 ? 'mucha subida' : nivel === 1 ? 'algo de subida' : 'poca subida'];
+    // De A a B se puede bajar mucho más de lo que se sube, y a pie eso también cansa: cuenta tres cuartos.
+    const baja = modo === 'pie' && ruta.alturas ? 0.75 * Ruta.bajada(ruta) : 0, cb = baja / Math.max(1, ruta.distancia / 1000);
+    const nb = cb >= c2 || baja >= s2 ? 2 : cb >= c1 || baja >= s1 ? 1 : 0;
+    if (nb > nivel) { nivel = nb; motivos.push(nb === 2 ? 'mucha bajada' : 'bastante bajada'); }
     const duro = modo === 'bici' ? suma(t => t.mtb && !/^0/.test(t.mtb) || /^grade[45]$/.test(t.pista)) : suma(t => t.sac === 'mountain_hiking');
     if (duro >= 300) {
       nivel = Math.max(nivel, 1);

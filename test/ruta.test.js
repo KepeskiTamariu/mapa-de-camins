@@ -224,3 +224,37 @@ test('las flechas apuntan en el sentido de la marcha', () => {
   const f = Seguir.flechas(cuadro, cuadro.total / 4).map(x => (Math.round(x.giro) + 360) % 360);
   assert.deepEqual(f, [0, 90, 180, 270]);
 });
+
+const Perfil = require('../src/perfil.js');
+// Camino recto hacia el norte con una altura cada 100 m.
+const cuestaRuta = (alturas, trechos) => { const coords = alturas.map((_, i) => [42 + i * 100 / 111195, 2]), distancia = (alturas.length - 1) * 100; return { coords, alturas, distancia, segundos: 3600, trechos: trechos && trechos.map(t => ({ ritmo: 5, inicio: 0, metros: distancia, puntos: coords, etiquetas: {}, ...t })) }; };
+const hasta = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i));
+test('perfil: separa subida, llano y bajada, y el tiempo suma lo mismo', () => {
+  const p = Perfil.calcular(cuestaRuta([...hasta(20, i => 500 + i * 10), ...hasta(19, () => 700), ...hasta(20, i => 700 - i * 8)], [{}]));
+  assert.deepEqual(p.tramos.map(t => t.clase), ['sube', 'llano', 'baja']);
+  assert.ok(Math.abs(p.tramos[0].media - 0.1) < 0.01); assert.ok(Math.abs(p.tramos[0].desnivel - 200) < 8);
+  assert.ok(Math.abs(p.tramos.reduce((a, t) => a + t.segundos, 0) - 3600) < 3);
+  assert.ok(Math.abs(p.tramos.reduce((a, t) => a + t.metros, 0) - p.distancia) < 1);
+  assert.ok(p.tramos[0].segundos > p.tramos[1].segundos);
+});
+test('perfil: un puente no baja al fondo del valle', () => {
+  const z = hasta(20, i => i > 8 && i < 12 ? 400 : 500);
+  assert.ok(Perfil.calcular(cuestaRuta(z, [{ salva: true }])).min > 499);
+  assert.ok(Perfil.calcular(cuestaRuta(z, [{}])).min < 450);
+});
+test('perfil: funciona sin datos de firme y dice que no hay si faltan las alturas', () => {
+  const p = Perfil.calcular(cuestaRuta(hasta(30, i => 100 + i * 6)));
+  assert.equal(p.firmes, null); assert.equal(p.tramos[0].clase, 'sube');
+  assert.equal(Perfil.calcular(cuestaRuta(hasta(5, () => undefined))), null);
+  const falta = hasta(30, i => i === 0 || i === 7 ? null : 100);
+  assert.deepEqual([Perfil.calcular(cuestaRuta(falta)).min, Perfil.calcular(cuestaRuta(falta)).max], [100, 100]);
+});
+test('perfil: el firme no se inventa en los caminos', () => {
+  const f = Perfil.firme;
+  assert.deepEqual([f({ highway: 'path' }), f({ highway: 'track' }), f({ highway: 'tertiary' }), f({ highway: 'track', tracktype: 'grade4' }), f({ highway: 'track', surface: 'gravel' }), f({ highway: 'unclassified', surface: 'ground' }), f({ highway: 'service' })],
+    ['sin', 'sin', 'duro', 'suelto', 'compacto', 'suelto', 'sin']);
+});
+test('bajar mucho a pie también cuenta para la dificultad', () => {
+  const r = b => ({ ...cuadrada(10, 50), alturas: [b, 0] });
+  assert.deepEqual([Vuelta.dificultad(r(0)).nivel, Vuelta.dificultad(r(900)).nivel, Vuelta.dificultad(r(900), 'bici').nivel], [0, 2, 0]);
+});

@@ -128,12 +128,12 @@ const Ruta = (() => {
     const [cab, ...filas] = p.messages;
     const col = n => cab.indexOf(n);
     const cLon = col('Longitude'), cLat = col('Latitude'), cDist = col('Distance'),
-      cVia = col('WayTags'), cNodo = col('NodeTags');
+      cVia = col('WayTags'), cNodo = col('NodeTags'), cHora = col('Time');
     const clave = (lat, lon) => Math.round(lat * 1e6) + ',' + Math.round(lon * 1e6);
 
     const tramos = [];
     const metros = { camino: 0, calle: 0, tranquila: 0, trafico: 0 };
-    let desde = 0, cortado = false, desmontar = 0, tunel = 0, km = 0;
+    let desde = 0, cortado = false, desmontar = 0, tunel = 0, km = 0, hora = 0;
     const trechos = [], partes = [], metrosConf = [0, 0, 0];
     filas.forEach((fila, n) => {
       const via = etiquetas(fila[cVia]), nodo = etiquetas(fila[cNodo]);
@@ -156,10 +156,12 @@ const Ruta = (() => {
       // Una puerta solo afecta al último trocito, no a todo el tramo que llega hasta ella.
       trechos.push({
         puntos: puntos.slice(), inicio: km, metros: +fila[cDist], tipo: tp, via: via.highway || '', ritmo: ritmo(via),
+        seg: cHora < 0 ? 0 : Math.max(0, +fila[cHora] - hora), etiquetas: via,
         salva: (!!via.bridge && via.bridge !== 'no') || (!!via.tunnel && via.tunnel !== 'no'),
         vado: vado(via) || '', vadoFin: vado(nodo) || '',
         sac: via.sac_scale || '', mtb: via['mtb:scale'] || '', pista: via.tracktype || ''
       });
+      if (cHora >= 0) hora = +fila[cHora];
       const total = +fila[cDist], sinPuerta = confianza(via, {}, modo), conPuerta = confianza(via, nodo, modo);
       const cola = conPuerta.motivo !== sinPuerta.motivo && puntos.length > 2 ? Math.min(total, metrosEntre(...puntos.slice(-2))) : 0;
       const trozos = cola ? [[sinPuerta, puntos.slice(0, -1), total - cola], [conPuerta, puntos.slice(-2), cola]] : [[conPuerta, puntos, total]];
@@ -183,6 +185,12 @@ const Ruta = (() => {
       segundos: modo === 'pie' ? tiempoAPie(trechos, +p['filtered ascend'], f.geometry.coordinates) : +p['total-time'],
       carretera: metros.tranquila + metros.trafico
     };
+  }
+
+  // Lo que se baja en total: lo que se sube menos la diferencia de altura entre el final y el principio.
+  function bajada(r) {
+    const a = r.alturas.find(h => h != null), b = r.alturas.findLast(h => h != null);
+    return a == null ? 0 : Math.max(0, r.subida - (b - a));
   }
 
   // Junta partes seguidas del mismo nivel, con sus motivos de más a menos largo.
@@ -300,6 +308,6 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
+  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, bajada, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;

@@ -742,11 +742,26 @@ button:disabled { opacity: .5; cursor: wait; }
 .fila.activa input { border-color: var(--azul); box-shadow: 0 0 0 1px var(--azul); }
 .anadir { display: block; width: calc(100% - 34px); margin-left: 34px; border: 1.5px dashed var(--azul); color: var(--azul); font-weight: 650; }
 .acciones { display: flex; flex-wrap: wrap; gap: 0 14px; margin-left: 28px; }
-.vistas { grid-template-columns: repeat(3, 1fr); }
-.vistas button { padding: 0 4px; }
-.vistas button:nth-child(2) { border-radius: 0; }
+.vistas { grid-template-columns: 1.15fr 1.15fr .75fr 1fr; }
+.vistas button { padding: 0 2px; font-size: 15px; }
+.vistas button:nth-child(2), .vistas button:nth-child(3) { border-radius: 0; }
 .vistas { margin: 14px 0 4px; }
 .foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
+.perfil p { margin: 4px 0; }
+.p-grafico { margin: 6px 0 2px; border-radius: 6px; }
+.p-grafico svg { display: block; font: 12px system-ui, sans-serif; fill: var(--suave); }
+#p-grafico { touch-action: pan-y; cursor: crosshair; min-height: 162px; }
+.p-guia { stroke: #1b232c; stroke-opacity: .16; }
+.p-linea { fill: none; stroke: var(--tinta); stroke-width: 1.5; stroke-linejoin: round; }
+.p-cursor { pointer-events: none; }
+.p-cursor line { stroke: var(--tinta); stroke-width: 1.5; }
+.p-cursor circle { fill: #ffe14d; stroke: var(--tinta); stroke-width: 2; }
+.perfil .p-lectura { min-height: 40px; }
+.p-lectura.activa { color: var(--tinta); }
+.p-leyenda { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--suave); }
+.p-leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
+.p-leyenda b { flex-basis: 100%; font-weight: 600; }
+#g-subida:empty { display: none; }
 .barra { display: flex; height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; }
 .barra i { flex: 0 0 0; }
 .raya.discontinua { background: repeating-linear-gradient(90deg, #7a1fa2 0 7px, #0000 7px 10px); }
@@ -852,6 +867,13 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
     <p id="nota-opciones" class="nota"></p>
     <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
+    <section id="perfil" class="perfil" aria-labelledby="p-titulo">
+      <h2 id="p-titulo">Subidas y bajadas</h2>
+      <p id="p-resumen"></p>
+      <div id="p-grafico" class="p-grafico" tabindex="0" role="slider" aria-label="Punto del perfil" aria-valuemin="0"></div>
+      <p id="p-lectura" class="nota p-lectura"></p>
+      <p id="p-leyenda" class="p-leyenda"></p>
+    </section>
     <button id="guardar" class="principal" type="button">Guardar para usar sin cobertura</button>
     <button id="seguir-actual" class="principal" type="button" hidden>Seguir esta ruta</button>
     <p id="g-progreso" class="nota" role="status"></p>
@@ -861,6 +883,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
       <button id="vista-carretera" type="button" aria-pressed="true">Carretera</button>
       <button id="vista-confianza" type="button" aria-pressed="false">Confianza</button>
       <button id="vista-agua" type="button" aria-pressed="false">Agua</button>
+      <button id="vista-desnivel" type="button" aria-pressed="false">Cuestas</button>
     </div>
     <div id="panel-carretera">
     <table class="leyenda"><tbody>
@@ -872,6 +895,18 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
       <h2>Cruces de carreteras rápidas</h2>
       <p id="t-rapidas" class="nota"></p>
       <ul id="l-rapidas" class="revisar"></ul>
+    </div>
+    <div id="panel-desnivel" hidden>
+      <p id="sin-desnivel" class="nota">El servicio de rutas no ha dado las alturas de esta ruta.</p>
+      <div id="con-desnivel">
+        <table class="leyenda"><tbody id="d-cuestas"></tbody></table>
+        <h2>Qué se pisa</h2>
+        <table class="leyenda"><tbody id="d-firmes"></tbody></table>
+        <h2>Tramo a tramo</h2>
+        <ul id="l-tramos" class="revisar"></ul>
+        <p id="d-criterio" class="nota"></p>
+        <p class="nota">Las alturas salen de un modelo del terreno: las cuestas son aproximadas y puede faltar algún repecho corto. El firme sale de OpenStreetMap; en calles y carreteras sin ese dato se supone asfalto.</p>
+      </div>
     </div>
     <div id="panel-agua" hidden>
       <button id="lluvia" class="principal" type="button">Ha llovido: buscar alternativa</button>
@@ -910,6 +945,8 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   <div class="g-riel" aria-hidden="true"><i id="g-barra"></i></div>
   <p id="g-avance"></p>
   <p id="g-proximo"></p>
+  <p id="g-subida"></p>
+  <div id="g-grafico" class="p-grafico" aria-hidden="true"></div>
   <p class="nota">Deja la web abierta y la pantalla encendida: apagada, no recibe tu posición. Gasta batería.</p>
 </section>
 <div class="zona-mapa"><div id="mapa"></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
@@ -1260,12 +1297,12 @@ const Ruta = (() => {
     const [cab, ...filas] = p.messages;
     const col = n => cab.indexOf(n);
     const cLon = col('Longitude'), cLat = col('Latitude'), cDist = col('Distance'),
-      cVia = col('WayTags'), cNodo = col('NodeTags');
+      cVia = col('WayTags'), cNodo = col('NodeTags'), cHora = col('Time');
     const clave = (lat, lon) => Math.round(lat * 1e6) + ',' + Math.round(lon * 1e6);
 
     const tramos = [];
     const metros = { camino: 0, calle: 0, tranquila: 0, trafico: 0 };
-    let desde = 0, cortado = false, desmontar = 0, tunel = 0, km = 0;
+    let desde = 0, cortado = false, desmontar = 0, tunel = 0, km = 0, hora = 0;
     const trechos = [], partes = [], metrosConf = [0, 0, 0];
     filas.forEach((fila, n) => {
       const via = etiquetas(fila[cVia]), nodo = etiquetas(fila[cNodo]);
@@ -1288,10 +1325,12 @@ const Ruta = (() => {
       // Una puerta solo afecta al último trocito, no a todo el tramo que llega hasta ella.
       trechos.push({
         puntos: puntos.slice(), inicio: km, metros: +fila[cDist], tipo: tp, via: via.highway || '', ritmo: ritmo(via),
+        seg: cHora < 0 ? 0 : Math.max(0, +fila[cHora] - hora), etiquetas: via,
         salva: (!!via.bridge && via.bridge !== 'no') || (!!via.tunnel && via.tunnel !== 'no'),
         vado: vado(via) || '', vadoFin: vado(nodo) || '',
         sac: via.sac_scale || '', mtb: via['mtb:scale'] || '', pista: via.tracktype || ''
       });
+      if (cHora >= 0) hora = +fila[cHora];
       const total = +fila[cDist], sinPuerta = confianza(via, {}, modo), conPuerta = confianza(via, nodo, modo);
       const cola = conPuerta.motivo !== sinPuerta.motivo && puntos.length > 2 ? Math.min(total, metrosEntre(...puntos.slice(-2))) : 0;
       const trozos = cola ? [[sinPuerta, puntos.slice(0, -1), total - cola], [conPuerta, puntos.slice(-2), cola]] : [[conPuerta, puntos, total]];
@@ -1315,6 +1354,12 @@ const Ruta = (() => {
       segundos: modo === 'pie' ? tiempoAPie(trechos, +p['filtered ascend'], f.geometry.coordinates) : +p['total-time'],
       carretera: metros.tranquila + metros.trafico
     };
+  }
+
+  // Lo que se baja en total: lo que se sube menos la diferencia de altura entre el final y el principio.
+  function bajada(r) {
+    const a = r.alturas.find(h => h != null), b = r.alturas.findLast(h => h != null);
+    return a == null ? 0 : Math.max(0, r.subida - (b - a));
   }
 
   // Junta partes seguidas del mismo nivel, con sus motivos de más a menos largo.
@@ -1432,7 +1477,7 @@ const Ruta = (() => {
     return { tipo: 'otro', texto: 'El servicio de rutas no ha podido calcularla. Espera un momento y vuelve a probar.' };
   }
 
-  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
+  return { etiquetas, tipo, prohibido, dudoso, confianza, porRevisar, compartido, parecidas, peso, elegir, interpretar, bajada, metrosEntre, distanciaTexto, tiempoTexto, gpx, explicarError };
 })();
 if (typeof module !== 'undefined') module.exports = Ruta;
 </script>
@@ -1464,7 +1509,7 @@ const Vuelta = (Ruta => {
   // Esos ramales de ida y vuelta no aportan nada: se quitan de la respuesta antes de interpretarla.
   function recortar(geojson) {
     const f = geojson.features[0], p = f.properties, coords = f.geometry.coordinates, [cab, ...filas] = p.messages;
-    const [cLon, cLat, cDist, cNodo] = ['Longitude', 'Latitude', 'Distance', 'NodeTags'].map(n => cab.indexOf(n));
+    const [cLon, cLat, cDist, cNodo, cHora] = ['Longitude', 'Latitude', 'Distance', 'NodeTags', 'Time'].map(n => cab.indexOf(n));
     const micro = c => [Math.round(c[0] * 1e6), Math.round(c[1] * 1e6)], igual = (a, b) => a[0] === b[0] && a[1] === b[1];
     const metros = (a, b) => Ruta.metrosEntre([a[1], a[0]], [b[1], b[0]]);
     // De qué fila es cada paso entre dos puntos seguidos.
@@ -1493,10 +1538,13 @@ const Vuelta = (Ruta => {
       u.m += m; u.k = k; total += m;
     }
     const recta = quedan.map(k => coords[k]), antes = subidaDe(coords), parte = total / Math.max(1, +p['track-length']);
+    let reloj = 0;
     const messages = [cab, ...nuevas.map(({ n, m, k }) => {
       const x = filas[n].slice();
       [x[cLon], x[cLat]] = micro(coords[k]).map(String);
       x[cDist] = String(m);
+      // La hora va acumulada: se rehace con la parte de cada fila que queda.
+      if (cHora >= 0) { reloj += (+filas[n][cHora] - (n ? +filas[n - 1][cHora] : 0)) * Math.min(1, m / (+filas[n][cDist] || 1)); x[cHora] = String(reloj); }
       if (fila[k + 1] === n) x[cNodo] = ''; // la puerta o el vado estaban más allá, en el trozo quitado
       return x;
     })];
@@ -1525,6 +1573,10 @@ const Vuelta = (Ruta => {
     const suma = f => ruta.trechos.reduce((a, t) => a + (f(t) ? t.metros : 0), 0);
     let nivel = cuesta >= c2 || ruta.subida >= s2 ? 2 : cuesta >= c1 || ruta.subida >= s1 ? 1 : 0;
     const motivos = [nivel === 2 ? 'mucha subida' : nivel === 1 ? 'algo de subida' : 'poca subida'];
+    // De A a B se puede bajar mucho más de lo que se sube, y a pie eso también cansa: cuenta tres cuartos.
+    const baja = modo === 'pie' && ruta.alturas ? 0.75 * Ruta.bajada(ruta) : 0, cb = baja / Math.max(1, ruta.distancia / 1000);
+    const nb = cb >= c2 || baja >= s2 ? 2 : cb >= c1 || baja >= s1 ? 1 : 0;
+    if (nb > nivel) { nivel = nb; motivos.push(nb === 2 ? 'mucha bajada' : 'bastante bajada'); }
     const duro = modo === 'bici' ? suma(t => t.mtb && !/^0/.test(t.mtb) || /^grade[45]$/.test(t.pista)) : suma(t => t.sac === 'mountain_hiking');
     if (duro >= 300) {
       nivel = Math.max(nivel, 1);
@@ -1611,6 +1663,267 @@ const Vuelta = (Ruta => {
   return { MAX_PETICIONES, NOMBRES, medida, recortar, repetido, dificultad, direccion, elegir, siguiente };
 })(typeof module !== 'undefined' ? require('./ruta.js') : Ruta);
 if (typeof module !== 'undefined') module.exports = Vuelta;
+</script>
+<script>// Perfil de desnivel: altura, cuesta, firme y tiempo a lo largo de la ruta. Sin mapa ni red, para poder probarlo aparte.
+const Perfil = (Ruta => {
+  // Cuesta en tanto por uno. "Llano" incluye todo lo que baja: en el dibujo ya se ve.
+  const CUESTAS = [
+    { nombre: 'Llano, bajada o subida suave', corto: 'suave', desde: -Infinity, color: '#8893a0' },
+    { nombre: 'Subida del 5 al 10 %', corto: 'subida', desde: 0.05, color: '#f0a35e' },
+    { nombre: 'Subida del 10 al 15 %', corto: 'subida fuerte', desde: 0.10, color: '#d2601a' },
+    { nombre: 'Más del 15 %', corto: 'subida muy fuerte', desde: 0.15, color: '#7d2b00' }
+  ];
+  const FIRMES = {
+    duro: { nombre: 'Asfalto o cemento', color: '#4a5562' },
+    compacto: { nombre: 'Grava o tierra compacta', color: '#c29a4b' },
+    suelto: { nombre: 'Tierra, hierba o piedra', color: '#5f7d2e' },
+    sin: { nombre: 'Sin datos del firme', color: '#d5dbe0' }
+  };
+  const nivelCuesta = p => p >= 0.15 ? 3 : p >= 0.10 ? 2 : p >= 0.05 ? 1 : 0;
+
+  const DURO = /^(asphalt|paved|concrete|paving_stones|sett|cobblestone|unhewn_cobblestone|metal|wood|chipseal|bricks?)/, COMPACTO = /^(compacted|fine_gravel|gravel)$/;
+  // Qué se pisa, según OpenStreetMap. En calles y carreteras sin el dato se supone asfalto; en caminos, no se supone nada.
+  function firme(t) {
+    const s = t.surface || '', g = t.tracktype || '', h = t.highway || '';
+    if (s) return DURO.test(s) ? 'duro' : COMPACTO.test(s) ? 'compacto' : 'suelto';
+    if (/^grade[45]$/.test(g)) return 'suelto';
+    if (/^grade[123]$/.test(g)) return g === 'grade1' ? 'duro' : 'compacto';
+    if (/^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian)(_link)?$/.test(h)) return 'duro';
+    return 'sin';
+  }
+
+  // Subida acumulada sin contar vaivenes de menos de 10 m.
+  function subidaEntre(z, a, b, signo = 1) {
+    let base = z[a] * signo, total = 0;
+    for (let i = a; i <= b; i++) {
+      const h = z[i] * signo;
+      if (h > base + 10) { total += h - base; base = h; } else if (h < base) base = h;
+    }
+    return total;
+  }
+
+  // Parte el perfil donde cambia de verdad la pendiente (Douglas-Peucker, midiendo solo en vertical).
+  function quiebros(z, tolerancia) {
+    const quedan = new Set([0, z.length - 1]), cola = [[0, z.length - 1]];
+    while (cola.length) {
+      const [a, b] = cola.pop();
+      let peor = 0, k = -1;
+      for (let i = a + 1; i < b; i++) { const e = Math.abs(z[i] - (z[a] + (z[b] - z[a]) * (i - a) / (b - a))); if (e > peor) { peor = e; k = i; } }
+      if (peor > tolerancia) { quedan.add(k); cola.push([a, k], [k, b]); }
+    }
+    return [...quedan].sort((a, b) => a - b);
+  }
+
+  // ruta: { coords, alturas, distancia, segundos, trechos? }. Las rutas guardadas antes de existir el perfil no traen
+  // trechos: entonces no hay firme. Devuelve null si faltan alturas.
+  function calcular(ruta, modo = 'pie') {
+    const { coords, trechos } = ruta;
+    if (coords.length < 2 || !ruta.alturas || !ruta.alturas.some(h => h != null)) return null;
+    const crudo = [0];
+    for (let i = 1; i < coords.length; i++) crudo.push(crudo[i - 1] + Ruta.metrosEntre(coords[i - 1], coords[i]));
+    const total = ruta.distancia, escala = total / (crudo[crudo.length - 1] || 1), km = crudo.map(x => x * escala);
+    if (!(total > 0) || !isFinite(escala)) return null;
+
+    // Alturas que faltan, y puentes y túneles: el modelo del terreno da el fondo del valle o lo alto del monte,
+    // no la vía. Se unen los extremos en línea recta.
+    const alturas = ruta.alturas.slice(), tachar = alturas.map(h => h == null);
+    if (trechos) {
+      let i = 0;
+      for (const t of trechos) { const fin = i + t.puntos.length - 1; if (t.salva) for (let k = i + 1; k < fin; k++) tachar[k] = true; i = fin; }
+    }
+    const buenos = alturas.map((_, i) => i).filter(i => !tachar[i]);
+    let b = 0;
+    alturas.forEach((_, i) => {
+      if (!tachar[i]) return;
+      while (b < buenos.length && buenos[b] < i) b++;
+      const p = buenos[b - 1], q = buenos[b];
+      alturas[i] = p === undefined ? alturas[q] : q === undefined ? alturas[p] : alturas[p] + (alturas[q] - alturas[p]) * (km[i] - km[p]) / ((km[q] - km[p]) || 1);
+    });
+
+    // Muestras a la misma distancia unas de otras, suavizadas: las alturas de origen saltan de cuadro en cuadro.
+    const n = Math.max(2, Math.min(600, Math.ceil(total / 25))), paso = total / n;
+    const alturaEn = lector(km, alturas), base = Array.from({ length: n + 1 }, (_, i) => alturaEn(i * paso));
+    const r = Math.max(1, Math.round(60 / paso)), z = base.map((_, i) => {
+      const w = Math.min(r, i, n - i); let s = 0;
+      for (let k = i - w; k <= i + w; k++) s += base[k];
+      return s / (2 * w + 1);
+    });
+    const v = Math.max(1, Math.round(75 / paso)); // cuesta medida en unos 150 m
+    const cuesta = z.map((_, i) => { const p = Math.max(0, i - v), q = Math.min(n, i + v); return (z[q] - z[p]) / ((q - p) * paso); });
+
+    // Firme y tiempo de cada muestra, a partir de los trechos.
+    const firmes = trechos ? [] : null, t = [0];
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const centro = (i + 0.5) * paso;
+      while (trechos && k < trechos.length - 1 && trechos[k].inicio + trechos[k].metros < centro) k++;
+      const x = trechos && trechos[k];
+      if (x) firmes.push(x.etiquetas ? firme(x.etiquetas) : 'sin');
+      const dz = z[i + 1] - z[i];
+      let s;
+      if (modo === 'bici' && x && x.seg > 0 && x.metros > 0) s = x.seg * paso / x.metros;
+      else {
+        const llano = paso / 1000 / (modo === 'bici' ? 15 : x ? x.ritmo : 4.5), des = dz > 0 ? dz / (modo === 'bici' ? 600 : 400) : modo === 'bici' ? 0 : -dz / 600;
+        s = Math.max(llano, des) + Math.min(llano, des) / 2;
+      }
+      t.push(t[i] + s);
+    }
+    const f = ruta.segundos / t[n];
+    const tiempo = t.map(s => s * f);
+
+    const min = Math.min(...z), max = Math.max(...z);
+    const p = { modo, distancia: total, paso, n, z: z.map(h => Math.round(h * 10) / 10), cuesta: cuesta.map(c => Math.round(c * 1000) / 1000), tiempo: tiempo.map(Math.round), firmes, min, max };
+    p.tramos = partir(p);
+    return p;
+  }
+
+  // Lee un valor intermedio en listas ordenadas por distancia.
+  function lector(km, valores) {
+    let i = 1;
+    return d => {
+      if (d < km[i - 1]) i = 1;
+      while (i < km.length - 1 && km[i] < d) i++;
+      const l = km[i] - km[i - 1], u = l ? Math.max(0, Math.min(1, (d - km[i - 1]) / l)) : 1;
+      return valores[i - 1] + (valores[i] - valores[i - 1]) * u;
+    };
+  }
+  function en(p, d) {
+    const x = Math.max(0, Math.min(p.n, d / p.paso)), i = Math.min(p.n - 1, Math.floor(x)), u = x - i, m = l => l[i] + (l[i + 1] - l[i]) * u;
+    return { d: x * p.paso, altura: m(p.z), cuesta: m(p.cuesta), tiempo: m(p.tiempo), firme: p.firmes ? p.firmes[i] : null };
+  }
+
+  // Subidas, bajadas y trozos sin cuesta clara, en orden.
+  function partir(p) {
+    const { z, paso } = p, clase = (a, b) => {
+      // Un 3 %, o la mitad si el desnivel es grande: 170 m de bajada tendida no son un llano.
+      const h = z[b] - z[a], c = h / ((b - a) * paso);
+      return Math.abs(c) < (Math.abs(h) >= 60 ? 0.015 : 0.03) ? 'llano' : c > 0 ? 'sube' : 'baja';
+    };
+    const corte = quiebros(z, Math.max(12, (p.max - p.min) * 0.07));
+    let lista = [];
+    for (let i = 1; i < corte.length; i++) lista.push({ a: corte[i - 1], b: corte[i], clase: clase(corte[i - 1], corte[i]) });
+    const juntar = () => { lista = lista.reduce((l, x) => { const u = l[l.length - 1]; if (u && u.clase === x.clase) u.b = x.b; else l.push({ ...x }); return l; }, []); };
+    juntar();
+    // Un trozo muy corto o con muy poco desnivel no merece una línea propia: se une al vecino más parecido.
+    const poco = x => (x.b - x.a) * paso < Math.max(200, p.distancia * 0.02) && Math.abs(z[x.b] - z[x.a]) < 25;
+    for (let i; lista.length > 1 && (i = lista.findIndex(poco)) >= 0;) {
+      const x = lista[i], antes = lista[i - 1], desp = lista[i + 1];
+      const c = q => q ? Math.abs((z[q.b] - z[q.a]) / (q.b - q.a) - (z[x.b] - z[x.a]) / (x.b - x.a)) : Infinity;
+      if (c(antes) <= c(desp)) antes.b = x.b; else desp.a = x.a;
+      lista.splice(i, 1);
+      lista.forEach(q => { q.clase = clase(q.a, q.b); });
+      juntar();
+    }
+    return lista.map(({ a, b, clase }) => {
+      const suma = {};
+      if (p.firmes) for (let i = a; i < b; i++) suma[p.firmes[i]] = (suma[p.firmes[i]] || 0) + paso;
+      const cu = p.cuesta.slice(a, b).map((c, i) => (c + p.cuesta[a + i + 1]) / 2), metros = (b - a) * paso;
+      return { clase, inicio: a * paso, fin: b * paso, metros, desnivel: Math.round(z[b] - z[a]), media: (z[b] - z[a]) / metros,
+        maxima: clase === 'baja' ? Math.min(...cu) : Math.max(...cu), segundos: p.tiempo[b] - p.tiempo[a],
+        sube: Math.round(subidaEntre(z, a, b)), baja: Math.round(subidaEntre(z, a, b, -1)),
+        firmes: Object.entries(suma).sort((x, y) => y[1] - x[1]) };
+    });
+  }
+
+  // Trozos seguidos con el mismo valor: [{ desde, hasta, valor }] en metros.
+  function rachas(p, valor) {
+    const out = [];
+    for (let i = 0; i < p.n; i++) {
+      const v = valor(i), u = out[out.length - 1];
+      if (u && u.valor === v) u.hasta = (i + 1) * p.paso; else out.push({ desde: i * p.paso, hasta: (i + 1) * p.paso, valor: v });
+    }
+    return out;
+  }
+  const porCuesta = p => rachas(p, i => nivelCuesta((p.cuesta[i] + p.cuesta[i + 1]) / 2));
+  const porFirme = p => p.firmes ? rachas(p, i => p.firmes[i]) : [];
+
+  // Convierte metros de ruta en puntos del mapa.
+  function situar(coords, distancia) {
+    const km = [0];
+    for (let i = 1; i < coords.length; i++) km.push(km[i - 1] + Ruta.metrosEntre(coords[i - 1], coords[i]));
+    const e = distancia / (km[km.length - 1] || 1);
+    km.forEach((_, i) => { km[i] *= e; });
+    const lat = lector(km, coords.map(c => c[0])), lon = lector(km, coords.map(c => c[1]));
+    const punto = d => [lat(d), lon(d)];
+    return { punto, trozo: (a, b) => [punto(a), ...coords.filter((_, i) => km[i] > a && km[i] < b), punto(b)] };
+  }
+
+  return { CUESTAS, FIRMES, nivelCuesta, firme, calcular, en, porCuesta, porFirme, situar };
+})(typeof module !== 'undefined' ? require('./ruta.js') : Ruta);
+if (typeof module !== 'undefined') module.exports = Perfil;
+</script>
+<script>// Dibuja el perfil: altura coloreada por la cuesta y, debajo, una franja con el firme.
+// alMirar(metros o null) avisa del punto señalado con el dedo, el ratón o las flechas. Sin él, es solo un dibujo.
+const Grafico = (caja, { alto = 120, alMirar = null } = {}) => {
+  const NS = 'http://www.w3.org/2000/svg', IZQ = 50, DER = 8, ARRIBA = 10, FRANJA = 9;
+  let p = null, ancho = 0, sitio = null, cursor = null;
+  const nodo = (tipo, datos, texto) => { const e = document.createElementNS(NS, tipo); for (const k in datos) e.setAttribute(k, datos[k]); if (texto != null) e.textContent = texto; return e; };
+  const paso = (total, max, lista) => lista.find(x => total / x <= max) || lista[lista.length - 1];
+  const x = d => IZQ + d / p.distancia * (ancho - IZQ - DER);
+  let y = null;
+
+  function dibujar() {
+    ancho = caja.clientWidth;
+    if (!p || ancho < 80) return;
+    // Con poco desnivel no se estira el dibujo: un llano tiene que parecer llano.
+    const falta = Math.max(0, 100 - (p.max - p.min)) / 2, min = p.min - falta, max = p.max + falta, suelo = ARRIBA + alto, base = min - (max - min) * 0.08;
+    y = h => suelo - (h - base) / (max - base) * alto;
+    const total = suelo + (p.firmes ? FRANJA + 5 : 0) + 18, svg = nodo('svg', { width: ancho, height: total, viewBox: `0 0 ${ancho} ${total}`, 'aria-hidden': 'true' });
+    const sy = paso(max - base, 3.5, [20, 50, 100, 200, 500, 1000]);
+    const pt = i => `${x(i * p.paso).toFixed(1)} ${y(p.z[i]).toFixed(1)}`;
+    for (const r of Perfil.porCuesta(p)) {
+      const a = Math.round(r.desde / p.paso), b = Math.round(r.hasta / p.paso), l = [];
+      for (let i = a; i <= b; i++) l.push(pt(i));
+      svg.append(nodo('path', { d: `M${x(r.desde).toFixed(1)} ${suelo}L${l.join('L')}L${x(r.hasta).toFixed(1)} ${suelo}Z`, fill: Perfil.CUESTAS[r.valor].color }));
+    }
+    for (let h = Math.ceil(base / sy) * sy; h <= max; h += sy) {
+      svg.append(nodo('line', { x1: IZQ, x2: ancho - DER, y1: y(h), y2: y(h), class: 'p-guia' }), nodo('text', { x: IZQ - 6, y: y(h) + 4, 'text-anchor': 'end' }, h + ' m'));
+    }
+    svg.append(nodo('path', { d: 'M' + p.z.map((_, i) => pt(i)).join('L'), class: 'p-linea' }));
+    if (p.firmes) for (const r of Perfil.porFirme(p)) svg.append(nodo('rect', { x: x(r.desde), width: Math.max(0.5, x(r.hasta) - x(r.desde)), y: suelo + 4, height: FRANJA, fill: Perfil.FIRMES[r.valor].color }));
+    const km = p.distancia / 1000, sx = paso(km, ancho < 420 ? 5 : 8, [0.2, 0.5, 1, 2, 5, 10, 20, 50]);
+    for (let k = 0; k <= km + 1e-6; k += sx) {
+      const ult = k + sx > km + 1e-6;
+      svg.append(nodo('text', { x: x(Math.min(p.distancia, k * 1000)), y: total - 4, 'text-anchor': k ? x(k * 1000) > ancho - 24 ? 'end' : 'middle' : 'start' }, (Math.round(k * 10) / 10).toString().replace('.', ',') + (ult ? ' km' : '')));
+    }
+    cursor = nodo('g', { class: 'p-cursor' });
+    cursor.append(nodo('line', { y1: ARRIBA - 6, y2: total - 18 }), nodo('circle', { r: 5 }));
+    svg.append(cursor);
+    caja.replaceChildren(svg);
+    colocar();
+  }
+  function colocar() {
+    if (!cursor) return;
+    cursor.style.display = sitio == null ? 'none' : '';
+    if (sitio == null) return;
+    const q = Perfil.en(p, sitio), l = cursor.firstChild, c = cursor.lastChild;
+    l.setAttribute('x1', x(q.d)); l.setAttribute('x2', x(q.d)); c.setAttribute('cx', x(q.d)); c.setAttribute('cy', y(q.altura));
+  }
+  function mirar(d) {
+    sitio = d == null || !p ? null : Math.max(0, Math.min(p.distancia, d));
+    colocar();
+    if (alMirar) alMirar(sitio);
+  }
+  if (alMirar) {
+    const dedo = e => { if (p && ancho) mirar((e.clientX - caja.getBoundingClientRect().left - IZQ) / (ancho - IZQ - DER) * p.distancia); };
+    caja.addEventListener('pointerdown', dedo);
+    caja.addEventListener('pointermove', dedo);
+    caja.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') mirar(null); });
+    caja.addEventListener('keydown', e => {
+      const n = p && { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key];
+      if (n) mirar(sitio == null ? 0 : sitio + n * p.distancia / 50);
+      else if (e.key === 'Home') mirar(0); else if (e.key === 'End') mirar(p && p.distancia);
+      else if (e.key === 'Escape') mirar(null); else return;
+      e.preventDefault();
+    });
+  }
+  new ResizeObserver(() => { if (caja.clientWidth !== ancho) dibujar(); }).observe(caja);
+  return {
+    // Solo se vuelve a dibujar si cambia la ruta.
+    poner(nuevo) { if (nuevo === p) return; p = nuevo; sitio = null; cursor = null; caja.replaceChildren(); dibujar(); if (alMirar) alMirar(null); },
+    marcar(d) { sitio = d; colocar(); }
+  };
+};
 </script>
 <script>// Busca en el mapa del ICGC los cruces con rieras y carreteras rápidas. Sin red: recibe las teselas ya descargadas.
 const Riesgos = (() => {
@@ -1926,6 +2239,7 @@ const Guia = app => {
   const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   // En iPhone, la web abierta desde su icono no comparte lo guardado con Safari, y Safari borra lo que no se usa.
   const faltaIcono = esIphone && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+  const grafico = Grafico($('g-grafico'), { alto: 56 });
   let rutas = [], guardando = null, mensaje = null, viaje = null;
 
   const crear = (tipo, datos, ...hijos) => { const e = Object.assign(document.createElement(tipo), datos); e.append(...hijos); return e; };
@@ -2076,6 +2390,11 @@ const Guia = app => {
     for (const t of ruta.tramos) L.polyline(t.puntos, { color: colores[t.tipo], weight: 6, interactive: false }).addTo(c);
     for (const f of Seguir.flechas(linea, Math.max(350, linea.total / 40)))
       L.marker(f.p, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'flecha', iconSize: [18, 18], html: `<svg viewBox="0 0 18 18" style="transform:rotate(${Math.round(f.giro)}deg)"><path d="M9 2 15 15 9 12 3 15Z"/></svg>` }) }).addTo(c);
+    // Las rutas guardadas antes de existir el perfil no lo traen: se calcula con las alturas que sí tienen.
+    viaje.perfil = ruta.perfil || Perfil.calcular(ruta, ruta.modo);
+    $('g-grafico').hidden = !viaje.perfil;
+    grafico.poner(viaje.perfil);
+    grafico.marcar(null);
     viaje.avisos = [...(ruta.cruces ? ruta.cruces.agua.map(x => ({ ...x, texto: x.vado ? 'vado' : 'posible cruce de riera sin puente', color: '#005f9e' })) : []),
       ...(ruta.cruces ? ruta.cruces.rapidas.map(x => ({ ...x, texto: 'posible cruce de carretera rápida', color: '#b3001b' })) : [])].sort((a, b) => a.km - b.km);
     for (const x of viaje.avisos) L.circleMarker(x.p, { radius: 8, color: '#fff', weight: 2, fillColor: x.color, fillOpacity: 1 })
@@ -2087,9 +2406,20 @@ const Guia = app => {
     estado('Buscando tu posición…', 'Al aire libre puede tardar un minuto.');
     $('g-avance').textContent = `${dist(ruta.distancia)} en total · ${Ruta.tiempoTexto(ruta.segundos)}`;
     $('g-barra').style.width = '0'; $('g-proximo').textContent = '';
+    $('g-subida').textContent = subidaDesde(0);
     $('g-centrar').hidden = true;
     recordar({ id: ruta.id, avance: antes ? antes.avance : null, hora: Date.now() });
     vigilar();
+  }
+
+  // La subida en la que estás o la próxima, a partir de los metros recorridos.
+  function subidaDesde(d) {
+    const p = viaje.perfil;
+    if (!p) return '';
+    const t = p.tramos.find(x => x.clase === 'sube' && x.fin > d + 50);
+    if (!t) return p.tramos.some(x => x.clase === 'sube') ? 'Ya no quedan subidas largas.' : 'No hay subidas largas.';
+    const dentro = t.inicio <= d + 50, h = dentro ? Math.round(Perfil.en(p, t.fin).altura - Perfil.en(p, d).altura) : t.desnivel;
+    return dentro ? `Subida: faltan ${Math.max(0, h)} m de desnivel en ${dist(t.fin - d)}.` : `Próxima subida en ${dist(t.inicio - d)}: ${h} m de desnivel en ${dist(t.metros)}.`;
   }
 
   function estado(titulo, detalle, clase = '') {
@@ -2137,7 +2467,10 @@ const Guia = app => {
       const queda = Math.max(0, linea.total - u.avance), parte = u.avance / linea.total;
       if (queda < 30 && parte > 0.9) estado('Has llegado al final de la ruta.', '', 'bien');
       else estado('Estás en la ruta.', '', 'bien');
-      $('g-avance').textContent = `Llevas ${dist(u.avance)} · quedan ${dist(queda)}, unos ${Ruta.tiempoTexto(ruta.segundos * (1 - parte))}`;
+      const d = parte * ruta.distancia, resta = viaje.perfil ? ruta.segundos - Perfil.en(viaje.perfil, d).tiempo : ruta.segundos * (1 - parte);
+      $('g-avance').textContent = `Llevas ${dist(u.avance)} · quedan ${dist(queda)}, unos ${Ruta.tiempoTexto(resta)}`;
+      grafico.marcar(d);
+      $('g-subida').textContent = subidaDesde(d);
       $('g-barra').style.width = parte * 100 + '%';
       const x = viaje.avisos.find(a => a.km > u.avance + 5);
       $('g-proximo').textContent = x ? `En ${dist(x.km - u.avance)}: ${x.texto}${x.nombre ? ' (' + x.nombre + ')' : ''}.` : '';
@@ -2346,7 +2679,7 @@ const Guia = app => {
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); dibujada = null; foco = null; $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); dibujada = null; foco = null; $('resultado').hidden = true; }
 
   function pedir() {
     clearTimeout(espera);
@@ -2543,7 +2876,11 @@ const Guia = app => {
       poner('o-datos', `${Ruta.tiempoTexto(x.ruta.segundos)}${extra >= 150 ? ' (+' + Ruta.tiempoTexto(extra) + ')' : ''} · ${dist(x.ruta.distancia)} · ${Math.round(x.ruta.subida)} m de subida${x.ruta.confianza[0] >= 100 ? ' · ' + dist(x.ruta.confianza[0]) + ' de confianza baja' : ''}`);
       if (circular) {
         const rep = Vuelta.repetido(x.ruta), { motivos } = Vuelta.dificultad(x.ruta, modo);
-        poner('o-datos', `${motivos.join(' y ').replace(/^./, c => c.toUpperCase())} · ${rep >= 100 ? 'repite ' + dist(rep) + ' de camino' : 'casi sin repetir camino'}`);
+        poner('o-datos', `${mayuscula(motivos.join(' y '))} · ${rep >= 100 ? 'repite ' + dist(rep) + ' de camino' : 'casi sin repetir camino'}`);
+      }
+      else {
+        const { nombre, motivos } = Vuelta.dificultad(x.ruta, modo);
+        poner('o-datos', `Dificultad ${nombre.toLowerCase()}: ${motivos.join(' y ')}`);
       }
       b.addEventListener('click', () => escoger(x.clase));
       return b;
@@ -2572,6 +2909,7 @@ const Guia = app => {
       $('c-' + i).textContent = dist(m);
       $('b-' + i).style.flexGrow = m;
     });
+    pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
     listar('revisar-media', ruta, 1);
@@ -2586,6 +2924,8 @@ const Guia = app => {
     }
   }
 
+  let capaPunto = L.layerGroup().addTo(mapa);
+  const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
   let guia = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
@@ -2700,6 +3040,62 @@ const Guia = app => {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
+  // ---------- Perfil de desnivel ----------
+  const mayuscula = t => t.replace(/^./, c => c.toUpperCase());
+  const porCien = c => Math.round(Math.abs(c) * 100) + '\u00a0%';
+  const perfilDe = r => r.perfil === undefined ? r.perfil = Perfil.calcular(r, modo) : r.perfil;
+  const sitiosDe = r => r.sitios ??= Perfil.situar(r.coords, r.distancia);
+  const muestra = color => Object.assign(document.createElement('i'), { style: 'background:' + color });
+
+  function mirarPerfil(d) {
+    capaPunto.clearLayers();
+    const caja = $('p-grafico'), p = dibujada && perfilDe(dibujada);
+    let texto = 'Pasa el dedo o el ratón por el dibujo para ver cada punto, también en el mapa.';
+    if (d != null && p) {
+      const q = Perfil.en(p, d), c = Math.round(q.cuesta * 100);
+      texto = `${enKm(d)} · ${Math.round(q.altura)} m de altura · ${c > 1 ? 'sube un ' + c + ' %' : c < -1 ? 'baja un ' + -c + ' %' : 'llano'}${q.firme ? ' · ' + Perfil.FIRMES[q.firme].nombre.toLowerCase() : ''}${q.tiempo >= 150 ? ' · a ' + Ruta.tiempoTexto(q.tiempo) + ' de la salida' : ''}`;
+      L.circleMarker(sitiosDe(dibujada).punto(d), { radius: 8, color: '#111', weight: 2, fillColor: '#ffe14d', fillOpacity: 1, interactive: false }).addTo(capaPunto);
+    }
+    caja.setAttribute('aria-valuenow', ((d || 0) / 1000).toFixed(1));
+    caja.setAttribute('aria-valuetext', d == null ? 'Usa las flechas para recorrer la ruta' : texto);
+    $('p-lectura').textContent = texto;
+    $('p-lectura').classList.toggle('activa', d != null);
+  }
+
+  function pintarPerfil(ruta) {
+    const p = perfilDe(ruta), dist = Ruta.distanciaTexto;
+    $('perfil').hidden = $('con-desnivel').hidden = !p;
+    $('sin-desnivel').hidden = !!p;
+    grafico.poner(p);
+    if (!p) return;
+    const { nombre } = Vuelta.dificultad(ruta, modo);
+    $('p-grafico').setAttribute('aria-valuemax', (p.distancia / 1000).toFixed(1));
+    $('p-resumen').textContent = `Dificultad ${nombre.toLowerCase()}. Sube ${Math.round(ruta.subida)} m y baja ${Math.round(Ruta.bajada(ruta))} m, entre ${Math.round(p.min)} y ${Math.round(p.max)} m de altura.`;
+    const suma = (lista, v) => lista.reduce((a, x) => a + (x.valor === v ? x.hasta - x.desde : 0), 0);
+    const cuestas = Perfil.porCuesta(p), firmes = Perfil.porFirme(p);
+    const fila = (color, texto, m) => {
+      const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+      a.append(Object.assign(document.createElement('span'), { className: 'raya', style: 'background:' + color }), texto);
+      b.textContent = dist(m); tr.append(a, b);
+      return tr;
+    };
+    const filasC = Perfil.CUESTAS.map((c, i) => ({ ...c, m: suma(cuestas, i) })), filasF = Object.entries(Perfil.FIRMES).map(([k, f]) => ({ ...f, m: suma(firmes, k) })).filter(f => f.m);
+    $('d-cuestas').replaceChildren(...filasC.map(c => fila(c.color, c.nombre, c.m)));
+    $('d-firmes').replaceChildren(...filasF.map(f => fila(f.color, f.nombre, f.m)));
+    const chapa = (color, texto) => { const s = document.createElement('span'); s.append(muestra(color), texto); return s; };
+    const titulo = t => Object.assign(document.createElement('b'), { textContent: t });
+    $('p-leyenda').replaceChildren(titulo('Cuesta'), ...filasC.map((c, i) => chapa(c.color, ['suave o bajada', '5-10 %', '10-15 %', 'más del 15 %'][i])), titulo('Firme (franja de abajo)'), ...filasF.map(f => chapa(f.color, f.nombre)));
+    $('l-tramos').replaceChildren(...p.tramos.map(t => {
+      const altibajos = t.sube >= 40 && t.baja >= 40;
+      const que = t.clase === 'sube' ? `sube ${t.desnivel} m` : t.clase === 'baja' ? `baja ${-t.desnivel} m` : altibajos ? `altibajos: sube ${t.sube} m y baja ${t.baja} m` : 'casi llano';
+      const cuesta = t.clase === 'llano' ? '' : ` · ${porCien(t.media)} de media${Math.abs(t.maxima) - Math.abs(t.media) >= 0.02 ? ', hasta un ' + porCien(t.maxima) : ''}`;
+      const pisa = t.firmes.filter(([, m], i) => !i || m >= t.metros * 0.15).map(([k, m]) => `${Perfil.FIRMES[k].nombre.toLowerCase()}${t.firmes.length > 1 ? ' ' + dist(m) : ''}`).join(', ');
+      const li = filaLista(`${enKm(t.inicio)} · ${que.replace(/ m\b/g, '\u00a0m')}`, `${dist(t.metros)} · ${Ruta.tiempoTexto(t.segundos)}${cuesta}. ${mayuscula(pisa)}.`, { inicio: t.inicio, metros: t.metros, puntos: sitiosDe(ruta).trozo(t.inicio, t.fin) }, 'desnivel');
+      return li;
+    }));
+    $('d-criterio').textContent = `La dificultad (${nombre.toLowerCase()}) es una orientación propia, no oficial: cuenta la subida${modo === 'pie' ? ', la bajada' : ''} y el terreno, no lo larga que es la ruta.`;
+  }
+
   const sitioEn = x => ({ inicio: x.km, metros: 0, puntos: [x.p, x.p] });
   function filaLista(titulo, detalle, zona, v) {
     const b = Object.assign(document.createElement('button'), { type: 'button' });
@@ -2711,7 +3107,7 @@ const Guia = app => {
   }
   function irA(zona, v) {
     foco = zona; vista = v;
-    ponerFoto(true); ponerVista();
+    ponerFoto(v !== 'desnivel'); ponerVista();
     mapa.fitBounds(L.latLngBounds(zona.puntos), { maxZoom: 18, padding: [50, 50] });
   }
   const enKm = m => 'Km ' + (m / 1000).toFixed(1).replace('.', ',');
@@ -2750,6 +3146,7 @@ const Guia = app => {
     if (!foto) L.polyline(ruta.coords, { color: '#fff', weight: 10, opacity: 0.9, interactive: false }).addTo(capa);
     const lineas = vista === 'confianza'
       ? ruta.partes.map(p => ({ puntos: p.puntos, color: CONFIANZA[p.nivel].color, dash: p.nivel === 0 ? '7 6' : null, peso: 5 }))
+      : vista === 'desnivel' && perfilDe(ruta) ? Perfil.porCuesta(perfilDe(ruta)).map(r => ({ puntos: sitiosDe(ruta).trozo(r.desde, r.hasta), color: Perfil.CUESTAS[r.valor].color, peso: 6 }))
       : vista === 'agua' ? [{ puntos: ruta.coords, color: '#4d5762', peso: 5 }, ...(ruta.zonas || []).map(x => ({ puntos: x.puntos, color: x.q === 10 ? '#005f9e' : '#0a9bd8', peso: 8 }))]
       : ruta.tramos.map(t => ({ puntos: t.puntos, color: COLOR[t.tipo], peso: t.tipo === 'trafico' ? 7 : 5 }));
     for (const l of lineas)
@@ -2792,7 +3189,7 @@ const Guia = app => {
   }
 
   function ponerVista() {
-    for (const v of ['carretera', 'confianza', 'agua']) {
+    for (const v of ['carretera', 'confianza', 'agua', 'desnivel']) {
       $('vista-' + v).setAttribute('aria-pressed', String(v === vista));
       $('panel-' + v).hidden = v !== vista;
     }
@@ -2917,7 +3314,7 @@ const Guia = app => {
   $('buscar-vueltas').addEventListener('click', () => calcularVueltas());
   $('otras-vueltas').addEventListener('click', () => calcularVueltas(true));
   $('foto').addEventListener('click', () => ponerFoto(!foto));
-  for (const v of ['carretera', 'confianza', 'agua']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
+  for (const v of ['carretera', 'confianza', 'agua', 'desnivel']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
     for (const p of puntos) if (p.m) p.m.remove();
     puntos = circular ? [{ id: 'A' }] : [{ id: 'A' }, { id: 'B' }];
@@ -2936,7 +3333,7 @@ const Guia = app => {
     actual() {
       const r = dibujada;
       if (!r) return null;
-      const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: tituloRuta('Ruta'), modo, puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
+      const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: tituloRuta('Ruta'), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
       datos.completar = async () => { await analizar(r); return { cruces: r.cruces, zonas: r.zonas }; };
       return datos;
     },
@@ -2944,7 +3341,7 @@ const Guia = app => {
     apartar(si) {
       mapa.closePopup();
       const poner = x => si ? x.remove() : x.addTo(mapa);
-      poner(capa); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
+      poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
       $('aviso-mapa').hidden = true;
     }

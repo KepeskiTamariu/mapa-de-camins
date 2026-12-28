@@ -135,7 +135,7 @@
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); dibujada = null; foco = null; $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); dibujada = null; foco = null; $('resultado').hidden = true; }
 
   function pedir() {
     clearTimeout(espera);
@@ -332,7 +332,11 @@
       poner('o-datos', `${Ruta.tiempoTexto(x.ruta.segundos)}${extra >= 150 ? ' (+' + Ruta.tiempoTexto(extra) + ')' : ''} · ${dist(x.ruta.distancia)} · ${Math.round(x.ruta.subida)} m de subida${x.ruta.confianza[0] >= 100 ? ' · ' + dist(x.ruta.confianza[0]) + ' de confianza baja' : ''}`);
       if (circular) {
         const rep = Vuelta.repetido(x.ruta), { motivos } = Vuelta.dificultad(x.ruta, modo);
-        poner('o-datos', `${motivos.join(' y ').replace(/^./, c => c.toUpperCase())} · ${rep >= 100 ? 'repite ' + dist(rep) + ' de camino' : 'casi sin repetir camino'}`);
+        poner('o-datos', `${mayuscula(motivos.join(' y '))} · ${rep >= 100 ? 'repite ' + dist(rep) + ' de camino' : 'casi sin repetir camino'}`);
+      }
+      else {
+        const { nombre, motivos } = Vuelta.dificultad(x.ruta, modo);
+        poner('o-datos', `Dificultad ${nombre.toLowerCase()}: ${motivos.join(' y ')}`);
       }
       b.addEventListener('click', () => escoger(x.clase));
       return b;
@@ -361,6 +365,7 @@
       $('c-' + i).textContent = dist(m);
       $('b-' + i).style.flexGrow = m;
     });
+    pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
     listar('revisar-media', ruta, 1);
@@ -375,6 +380,8 @@
     }
   }
 
+  let capaPunto = L.layerGroup().addTo(mapa);
+  const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
   let guia = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
@@ -489,6 +496,62 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
+  // ---------- Perfil de desnivel ----------
+  const mayuscula = t => t.replace(/^./, c => c.toUpperCase());
+  const porCien = c => Math.round(Math.abs(c) * 100) + '\u00a0%';
+  const perfilDe = r => r.perfil === undefined ? r.perfil = Perfil.calcular(r, modo) : r.perfil;
+  const sitiosDe = r => r.sitios ??= Perfil.situar(r.coords, r.distancia);
+  const muestra = color => Object.assign(document.createElement('i'), { style: 'background:' + color });
+
+  function mirarPerfil(d) {
+    capaPunto.clearLayers();
+    const caja = $('p-grafico'), p = dibujada && perfilDe(dibujada);
+    let texto = 'Pasa el dedo o el ratón por el dibujo para ver cada punto, también en el mapa.';
+    if (d != null && p) {
+      const q = Perfil.en(p, d), c = Math.round(q.cuesta * 100);
+      texto = `${enKm(d)} · ${Math.round(q.altura)} m de altura · ${c > 1 ? 'sube un ' + c + ' %' : c < -1 ? 'baja un ' + -c + ' %' : 'llano'}${q.firme ? ' · ' + Perfil.FIRMES[q.firme].nombre.toLowerCase() : ''}${q.tiempo >= 150 ? ' · a ' + Ruta.tiempoTexto(q.tiempo) + ' de la salida' : ''}`;
+      L.circleMarker(sitiosDe(dibujada).punto(d), { radius: 8, color: '#111', weight: 2, fillColor: '#ffe14d', fillOpacity: 1, interactive: false }).addTo(capaPunto);
+    }
+    caja.setAttribute('aria-valuenow', ((d || 0) / 1000).toFixed(1));
+    caja.setAttribute('aria-valuetext', d == null ? 'Usa las flechas para recorrer la ruta' : texto);
+    $('p-lectura').textContent = texto;
+    $('p-lectura').classList.toggle('activa', d != null);
+  }
+
+  function pintarPerfil(ruta) {
+    const p = perfilDe(ruta), dist = Ruta.distanciaTexto;
+    $('perfil').hidden = $('con-desnivel').hidden = !p;
+    $('sin-desnivel').hidden = !!p;
+    grafico.poner(p);
+    if (!p) return;
+    const { nombre } = Vuelta.dificultad(ruta, modo);
+    $('p-grafico').setAttribute('aria-valuemax', (p.distancia / 1000).toFixed(1));
+    $('p-resumen').textContent = `Dificultad ${nombre.toLowerCase()}. Sube ${Math.round(ruta.subida)} m y baja ${Math.round(Ruta.bajada(ruta))} m, entre ${Math.round(p.min)} y ${Math.round(p.max)} m de altura.`;
+    const suma = (lista, v) => lista.reduce((a, x) => a + (x.valor === v ? x.hasta - x.desde : 0), 0);
+    const cuestas = Perfil.porCuesta(p), firmes = Perfil.porFirme(p);
+    const fila = (color, texto, m) => {
+      const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+      a.append(Object.assign(document.createElement('span'), { className: 'raya', style: 'background:' + color }), texto);
+      b.textContent = dist(m); tr.append(a, b);
+      return tr;
+    };
+    const filasC = Perfil.CUESTAS.map((c, i) => ({ ...c, m: suma(cuestas, i) })), filasF = Object.entries(Perfil.FIRMES).map(([k, f]) => ({ ...f, m: suma(firmes, k) })).filter(f => f.m);
+    $('d-cuestas').replaceChildren(...filasC.map(c => fila(c.color, c.nombre, c.m)));
+    $('d-firmes').replaceChildren(...filasF.map(f => fila(f.color, f.nombre, f.m)));
+    const chapa = (color, texto) => { const s = document.createElement('span'); s.append(muestra(color), texto); return s; };
+    const titulo = t => Object.assign(document.createElement('b'), { textContent: t });
+    $('p-leyenda').replaceChildren(titulo('Cuesta'), ...filasC.map((c, i) => chapa(c.color, ['suave o bajada', '5-10 %', '10-15 %', 'más del 15 %'][i])), titulo('Firme (franja de abajo)'), ...filasF.map(f => chapa(f.color, f.nombre)));
+    $('l-tramos').replaceChildren(...p.tramos.map(t => {
+      const altibajos = t.sube >= 40 && t.baja >= 40;
+      const que = t.clase === 'sube' ? `sube ${t.desnivel} m` : t.clase === 'baja' ? `baja ${-t.desnivel} m` : altibajos ? `altibajos: sube ${t.sube} m y baja ${t.baja} m` : 'casi llano';
+      const cuesta = t.clase === 'llano' ? '' : ` · ${porCien(t.media)} de media${Math.abs(t.maxima) - Math.abs(t.media) >= 0.02 ? ', hasta un ' + porCien(t.maxima) : ''}`;
+      const pisa = t.firmes.filter(([, m], i) => !i || m >= t.metros * 0.15).map(([k, m]) => `${Perfil.FIRMES[k].nombre.toLowerCase()}${t.firmes.length > 1 ? ' ' + dist(m) : ''}`).join(', ');
+      const li = filaLista(`${enKm(t.inicio)} · ${que.replace(/ m\b/g, '\u00a0m')}`, `${dist(t.metros)} · ${Ruta.tiempoTexto(t.segundos)}${cuesta}. ${mayuscula(pisa)}.`, { inicio: t.inicio, metros: t.metros, puntos: sitiosDe(ruta).trozo(t.inicio, t.fin) }, 'desnivel');
+      return li;
+    }));
+    $('d-criterio').textContent = `La dificultad (${nombre.toLowerCase()}) es una orientación propia, no oficial: cuenta la subida${modo === 'pie' ? ', la bajada' : ''} y el terreno, no lo larga que es la ruta.`;
+  }
+
   const sitioEn = x => ({ inicio: x.km, metros: 0, puntos: [x.p, x.p] });
   function filaLista(titulo, detalle, zona, v) {
     const b = Object.assign(document.createElement('button'), { type: 'button' });
@@ -500,7 +563,7 @@
   }
   function irA(zona, v) {
     foco = zona; vista = v;
-    ponerFoto(true); ponerVista();
+    ponerFoto(v !== 'desnivel'); ponerVista();
     mapa.fitBounds(L.latLngBounds(zona.puntos), { maxZoom: 18, padding: [50, 50] });
   }
   const enKm = m => 'Km ' + (m / 1000).toFixed(1).replace('.', ',');
@@ -539,6 +602,7 @@
     if (!foto) L.polyline(ruta.coords, { color: '#fff', weight: 10, opacity: 0.9, interactive: false }).addTo(capa);
     const lineas = vista === 'confianza'
       ? ruta.partes.map(p => ({ puntos: p.puntos, color: CONFIANZA[p.nivel].color, dash: p.nivel === 0 ? '7 6' : null, peso: 5 }))
+      : vista === 'desnivel' && perfilDe(ruta) ? Perfil.porCuesta(perfilDe(ruta)).map(r => ({ puntos: sitiosDe(ruta).trozo(r.desde, r.hasta), color: Perfil.CUESTAS[r.valor].color, peso: 6 }))
       : vista === 'agua' ? [{ puntos: ruta.coords, color: '#4d5762', peso: 5 }, ...(ruta.zonas || []).map(x => ({ puntos: x.puntos, color: x.q === 10 ? '#005f9e' : '#0a9bd8', peso: 8 }))]
       : ruta.tramos.map(t => ({ puntos: t.puntos, color: COLOR[t.tipo], peso: t.tipo === 'trafico' ? 7 : 5 }));
     for (const l of lineas)
@@ -581,7 +645,7 @@
   }
 
   function ponerVista() {
-    for (const v of ['carretera', 'confianza', 'agua']) {
+    for (const v of ['carretera', 'confianza', 'agua', 'desnivel']) {
       $('vista-' + v).setAttribute('aria-pressed', String(v === vista));
       $('panel-' + v).hidden = v !== vista;
     }
@@ -706,7 +770,7 @@
   $('buscar-vueltas').addEventListener('click', () => calcularVueltas());
   $('otras-vueltas').addEventListener('click', () => calcularVueltas(true));
   $('foto').addEventListener('click', () => ponerFoto(!foto));
-  for (const v of ['carretera', 'confianza', 'agua']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
+  for (const v of ['carretera', 'confianza', 'agua', 'desnivel']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
     for (const p of puntos) if (p.m) p.m.remove();
     puntos = circular ? [{ id: 'A' }] : [{ id: 'A' }, { id: 'B' }];
@@ -725,7 +789,7 @@
     actual() {
       const r = dibujada;
       if (!r) return null;
-      const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: tituloRuta('Ruta'), modo, puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
+      const { coords, alturas, tramos, distancia, subida, segundos } = r, datos = { titulo: tituloRuta('Ruta'), modo, perfil: perfilDe(r), puntos: colocadas(), coords, alturas, tramos, distancia, subida, segundos };
       datos.completar = async () => { await analizar(r); return { cruces: r.cruces, zonas: r.zonas }; };
       return datos;
     },
@@ -733,7 +797,7 @@
     apartar(si) {
       mapa.closePopup();
       const poner = x => si ? x.remove() : x.addTo(mapa);
-      poner(capa); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
+      poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
       $('aviso-mapa').hidden = true;
     }

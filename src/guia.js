@@ -8,6 +8,7 @@ const Guia = app => {
   const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   // En iPhone, la web abierta desde su icono no comparte lo guardado con Safari, y Safari borra lo que no se usa.
   const faltaIcono = esIphone && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+  const grafico = Grafico($('g-grafico'), { alto: 56 });
   let rutas = [], guardando = null, mensaje = null, viaje = null;
 
   const crear = (tipo, datos, ...hijos) => { const e = Object.assign(document.createElement(tipo), datos); e.append(...hijos); return e; };
@@ -158,6 +159,11 @@ const Guia = app => {
     for (const t of ruta.tramos) L.polyline(t.puntos, { color: colores[t.tipo], weight: 6, interactive: false }).addTo(c);
     for (const f of Seguir.flechas(linea, Math.max(350, linea.total / 40)))
       L.marker(f.p, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'flecha', iconSize: [18, 18], html: `<svg viewBox="0 0 18 18" style="transform:rotate(${Math.round(f.giro)}deg)"><path d="M9 2 15 15 9 12 3 15Z"/></svg>` }) }).addTo(c);
+    // Las rutas guardadas antes de existir el perfil no lo traen: se calcula con las alturas que sí tienen.
+    viaje.perfil = ruta.perfil || Perfil.calcular(ruta, ruta.modo);
+    $('g-grafico').hidden = !viaje.perfil;
+    grafico.poner(viaje.perfil);
+    grafico.marcar(null);
     viaje.avisos = [...(ruta.cruces ? ruta.cruces.agua.map(x => ({ ...x, texto: x.vado ? 'vado' : 'posible cruce de riera sin puente', color: '#005f9e' })) : []),
       ...(ruta.cruces ? ruta.cruces.rapidas.map(x => ({ ...x, texto: 'posible cruce de carretera rápida', color: '#b3001b' })) : [])].sort((a, b) => a.km - b.km);
     for (const x of viaje.avisos) L.circleMarker(x.p, { radius: 8, color: '#fff', weight: 2, fillColor: x.color, fillOpacity: 1 })
@@ -169,9 +175,20 @@ const Guia = app => {
     estado('Buscando tu posición…', 'Al aire libre puede tardar un minuto.');
     $('g-avance').textContent = `${dist(ruta.distancia)} en total · ${Ruta.tiempoTexto(ruta.segundos)}`;
     $('g-barra').style.width = '0'; $('g-proximo').textContent = '';
+    $('g-subida').textContent = subidaDesde(0);
     $('g-centrar').hidden = true;
     recordar({ id: ruta.id, avance: antes ? antes.avance : null, hora: Date.now() });
     vigilar();
+  }
+
+  // La subida en la que estás o la próxima, a partir de los metros recorridos.
+  function subidaDesde(d) {
+    const p = viaje.perfil;
+    if (!p) return '';
+    const t = p.tramos.find(x => x.clase === 'sube' && x.fin > d + 50);
+    if (!t) return p.tramos.some(x => x.clase === 'sube') ? 'Ya no quedan subidas largas.' : 'No hay subidas largas.';
+    const dentro = t.inicio <= d + 50, h = dentro ? Math.round(Perfil.en(p, t.fin).altura - Perfil.en(p, d).altura) : t.desnivel;
+    return dentro ? `Subida: faltan ${Math.max(0, h)} m de desnivel en ${dist(t.fin - d)}.` : `Próxima subida en ${dist(t.inicio - d)}: ${h} m de desnivel en ${dist(t.metros)}.`;
   }
 
   function estado(titulo, detalle, clase = '') {
@@ -219,7 +236,10 @@ const Guia = app => {
       const queda = Math.max(0, linea.total - u.avance), parte = u.avance / linea.total;
       if (queda < 30 && parte > 0.9) estado('Has llegado al final de la ruta.', '', 'bien');
       else estado('Estás en la ruta.', '', 'bien');
-      $('g-avance').textContent = `Llevas ${dist(u.avance)} · quedan ${dist(queda)}, unos ${Ruta.tiempoTexto(ruta.segundos * (1 - parte))}`;
+      const d = parte * ruta.distancia, resta = viaje.perfil ? ruta.segundos - Perfil.en(viaje.perfil, d).tiempo : ruta.segundos * (1 - parte);
+      $('g-avance').textContent = `Llevas ${dist(u.avance)} · quedan ${dist(queda)}, unos ${Ruta.tiempoTexto(resta)}`;
+      grafico.marcar(d);
+      $('g-subida').textContent = subidaDesde(d);
       $('g-barra').style.width = parte * 100 + '%';
       const x = viaje.avisos.find(a => a.km > u.avance + 5);
       $('g-proximo').textContent = x ? `En ${dist(x.km - u.avance)}: ${x.texto}${x.nombre ? ' (' + x.nombre + ')' : ''}.` : '';

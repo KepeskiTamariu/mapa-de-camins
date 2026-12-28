@@ -66,6 +66,13 @@
     <p id="nota-opciones" class="nota"></p>
     <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
+    <section id="perfil" class="perfil" aria-labelledby="p-titulo">
+      <h2 id="p-titulo">Subidas y bajadas</h2>
+      <p id="p-resumen"></p>
+      <div id="p-grafico" class="p-grafico" tabindex="0" role="slider" aria-label="Punto del perfil" aria-valuemin="0"></div>
+      <p id="p-lectura" class="nota p-lectura"></p>
+      <p id="p-leyenda" class="p-leyenda"></p>
+    </section>
     <button id="guardar" class="principal" type="button">Guardar para usar sin cobertura</button>
     <button id="seguir-actual" class="principal" type="button" hidden>Seguir esta ruta</button>
     <p id="g-progreso" class="nota" role="status"></p>
@@ -75,6 +82,7 @@
       <button id="vista-carretera" type="button" aria-pressed="true">Carretera</button>
       <button id="vista-confianza" type="button" aria-pressed="false">Confianza</button>
       <button id="vista-agua" type="button" aria-pressed="false">Agua</button>
+      <button id="vista-desnivel" type="button" aria-pressed="false">Cuestas</button>
     </div>
     <div id="panel-carretera">
     <table class="leyenda"><tbody>
@@ -86,6 +94,18 @@
       <h2>Cruces de carreteras rápidas</h2>
       <p id="t-rapidas" class="nota"></p>
       <ul id="l-rapidas" class="revisar"></ul>
+    </div>
+    <div id="panel-desnivel" hidden>
+      <p id="sin-desnivel" class="nota">El servicio de rutas no ha dado las alturas de esta ruta.</p>
+      <div id="con-desnivel">
+        <table class="leyenda"><tbody id="d-cuestas"></tbody></table>
+        <h2>Qué se pisa</h2>
+        <table class="leyenda"><tbody id="d-firmes"></tbody></table>
+        <h2>Tramo a tramo</h2>
+        <ul id="l-tramos" class="revisar"></ul>
+        <p id="d-criterio" class="nota"></p>
+        <p class="nota">Las alturas salen de un modelo del terreno: las cuestas son aproximadas y puede faltar algún repecho corto. El firme sale de OpenStreetMap; en calles y carreteras sin ese dato se supone asfalto.</p>
+      </div>
     </div>
     <div id="panel-agua" hidden>
       <button id="lluvia" class="principal" type="button">Ha llovido: buscar alternativa</button>
@@ -124,6 +144,8 @@
   <div class="g-riel" aria-hidden="true"><i id="g-barra"></i></div>
   <p id="g-avance"></p>
   <p id="g-proximo"></p>
+  <p id="g-subida"></p>
+  <div id="g-grafico" class="p-grafico" aria-hidden="true"></div>
   <p class="nota">Deja la web abierta y la pantalla encendida: apagada, no recibe tu posición. Gasta batería.</p>
 </section>
 <div class="zona-mapa"><div id="mapa"></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
@@ -132,6 +154,8 @@
 <script>/*LEAFLET_JS*/</script>
 <script>/*RUTA*/</script>
 <script>/*VUELTA*/</script>
+<script>/*PERFIL*/</script>
+<script>/*GRAFICO*/</script>
 <script>/*RIESGOS*/</script>
 <script>/*SOL*/</script>
 <script>/*SEGUIR*/</script>

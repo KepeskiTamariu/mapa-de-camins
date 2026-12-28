@@ -69,11 +69,26 @@ button:disabled { opacity: .5; cursor: wait; }
 .fila.activa input { border-color: var(--azul); box-shadow: 0 0 0 1px var(--azul); }
 .anadir { display: block; width: calc(100% - 34px); margin-left: 34px; border: 1.5px dashed var(--azul); color: var(--azul); font-weight: 650; }
 .acciones { display: flex; flex-wrap: wrap; gap: 0 14px; margin-left: 28px; }
-.vistas { grid-template-columns: repeat(3, 1fr); }
-.vistas button { padding: 0 4px; }
-.vistas button:nth-child(2) { border-radius: 0; }
+.vistas { grid-template-columns: 1.15fr 1.15fr .75fr 1fr; }
+.vistas button { padding: 0 2px; font-size: 15px; }
+.vistas button:nth-child(2), .vistas button:nth-child(3) { border-radius: 0; }
 .vistas { margin: 14px 0 4px; }
 .foto { position: absolute; z-index: 900; left: 12px; bottom: 30px; box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
+.perfil p { margin: 4px 0; }
+.p-grafico { margin: 6px 0 2px; border-radius: 6px; }
+.p-grafico svg { display: block; font: 12px system-ui, sans-serif; fill: var(--suave); }
+#p-grafico { touch-action: pan-y; cursor: crosshair; min-height: 162px; }
+.p-guia { stroke: #1b232c; stroke-opacity: .16; }
+.p-linea { fill: none; stroke: var(--tinta); stroke-width: 1.5; stroke-linejoin: round; }
+.p-cursor { pointer-events: none; }
+.p-cursor line { stroke: var(--tinta); stroke-width: 1.5; }
+.p-cursor circle { fill: #ffe14d; stroke: var(--tinta); stroke-width: 2; }
+.perfil .p-lectura { min-height: 40px; }
+.p-lectura.activa { color: var(--tinta); }
+.p-leyenda { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--suave); }
+.p-leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
+.p-leyenda b { flex-basis: 100%; font-weight: 600; }
+#g-subida:empty { display: none; }
 .barra { display: flex; height: 12px; margin-top: 12px; border-radius: 6px; overflow: hidden; }
 .barra i { flex: 0 0 0; }
 .raya.discontinua { background: repeating-linear-gradient(90deg, #7a1fa2 0 7px, #0000 7px 10px); }
