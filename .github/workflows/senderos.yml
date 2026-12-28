@@ -1,0 +1,27 @@
+# Rehace una vez al mes las rutas señalizadas (GR, PR, vías verdes...) con lo último de OpenStreetMap.
+name: Actualizar senderos señalizados
+on:
+  schedule:
+    - cron: '41 3 3 * *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/senderos.yml', 'senderos/generar.py', 'senderos/actualizar.sh']
+permissions:
+  contents: write
+concurrency: senderos
+jobs:
+  senderos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q osmium==4.*
+      - run: bash senderos/actualizar.sh
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A senderos
+          git diff --cached --quiet && exit 0
+          git commit -qm 'Senderos señalizados actualizados'
+          git pull -q --rebase
+          git push -q
