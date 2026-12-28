@@ -79,6 +79,11 @@ button:disabled { opacity: .5; cursor: wait; }
 .foto[aria-pressed=true] { background: var(--tinta); color: #fff; }
 .foto { box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
 .guiando #paradas, .guiando #fuentes { display: none; }
+.donde { width: 44px; padding: 0; display: grid; place-items: center; border: 0; box-shadow: 0 1px 5px #0005; }
+.donde svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.donde .lleno { fill: currentColor; stroke: none; }
+.donde[aria-pressed=true] { background: #0b6bff; color: #fff; }
+.aviso-paradas.mal { border-left: 4px solid var(--rojo); }
 .aviso-paradas { margin: 0; padding: 6px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; font-size: 14px; }
 .pt { display: grid; place-items: center; }
 .pt span { width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid #fff; border-radius: 6px; background: #00705c; box-shadow: 0 1px 3px #0007; }

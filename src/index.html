@@ -43,6 +43,7 @@
   <div id="puntos"></div>
   <button id="anadir" class="anadir" type="button">+ Añadir parada</button>
   <div class="acciones">
+    <button id="salir-aqui" class="texto" type="button">Salir desde donde estoy</button>
     <button id="volver" class="texto" type="button" hidden>Acabar en la salida</button>
     <button id="intercambiar" class="texto" type="button" hidden>Invertir recorrido</button>
   </div>
@@ -160,7 +161,7 @@
   </section>
   <div class="pie">
     <p>Versión de prueba. Los tiempos son aproximados y sin pausas. Los avisos dependen de lo que hay en los mapas: puede faltar alguno.</p>
-    <p>Las rutas que guardas y tu posición se quedan en este aparato. Solo sale de aquí una ruta si tú envías su enlace o su archivo. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
+    <p>Las rutas que guardas y tu posición se quedan en este aparato; si pones tu posición como salida, llegada o parada, se envía como cualquier otro punto. Solo sale de aquí una ruta si tú envías su enlace o su archivo. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
   </div>
 </main>
 <section id="guia" class="guia" aria-label="Seguir la ruta" hidden>
@@ -175,7 +176,7 @@
   <div id="g-grafico" class="p-grafico" aria-hidden="true"></div>
   <p class="nota">Deja la web abierta y la pantalla encendida: apagada, no recibe tu posición. Gasta batería.</p>
 </section>
-<div class="zona-mapa"><div id="mapa"></div><div class="mandos"><div class="m-avisos"><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><p id="aviso-fuentes" class="aviso-paradas" role="status" hidden></p></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="paradas" class="foto" type="button" aria-pressed="false">Ver paradas</button><button id="fuentes" class="foto" type="button" aria-pressed="false">Agua y refugios</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
+<div class="zona-mapa"><div id="mapa"></div><div class="mandos"><div class="m-avisos"><p id="aviso-posicion" class="aviso-paradas" role="status" hidden></p><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><p id="aviso-fuentes" class="aviso-paradas" role="status" hidden></p></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="paradas" class="foto" type="button" aria-pressed="false">Ver paradas</button><button id="fuentes" class="foto" type="button" aria-pressed="false">Agua y refugios</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
 <script id="perfil-pie" type="text/plain">/*PERFIL_PIE*/</script>
 <script id="perfil-bici" type="text/plain">/*PERFIL_BICI*/</script>
 <script>/*LEAFLET_JS*/</script>
@@ -193,6 +194,7 @@
 <script>/*FUENTES*/</script>
 <script>/*SENDEROS*/</script>
 <script>/*SENALES*/</script>
+<script>/*POSICION*/</script>
 <script>/*GUIA*/</script>
 <script>/*APP*/</script>
 </body>

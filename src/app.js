@@ -93,9 +93,12 @@
     $('anadir').textContent = puntos.length > 2 ? '+ Añadir otra parada' : '+ Añadir parada';
     $('volver').hidden = !puntos[0].m || !!puntos[puntos.length - 1].m;
     $('intercambiar').hidden = circular || !completos();
+    $('salir-aqui').hidden = !!puntos[0].m && puntos[0].texto === Posicion.NOMBRE;
     marcar(activo);
   }
 
+  // Textos que no son el nombre de un sitio: ni se buscan ni salen en los títulos.
+  const anonimo = t => !t || t === 'Punto en el mapa' || t === Posicion.NOMBRE;
   const dibujoPin = p => pinDe(letraDe(p));
   const pinDe = letra => L.divIcon({ className: 'pin ' + (letra === 'B' ? 'pin-B' : letra === 'A' ? '' : 'pin-parada'), html: `<span><b>${letra}</b></span>`, iconSize: [36, 44], iconAnchor: [18, 43] });
   const siguiente = () => { const p = puntos.find(x => !x.m); return p ? p.id : null; };
@@ -415,7 +418,7 @@
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let guia = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let posicion = null, guia = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -508,9 +511,9 @@
     return s && Sol.aviso(s, ruta.segundos, ...ruta.coords[ruta.coords.length - 1]);
   }
 
-  const colocadas = () => puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: p.texto === 'Punto en el mapa' ? '' : p.texto, letra: letraDe(p), nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
+  const colocadas = () => puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: anonimo(p.texto) ? '' : p.texto, letra: letraDe(p), nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
   function tituloRuta(sinNombre) {
-    const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
+    const de = t => anonimo(t) ? '' : t, a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
     return (circular ? `Ruta circular${a ? ' desde ' + a : ''}` : a && b ? `${a} - ${b}` : sinNombre) + (modo === 'bici' ? ' en bici' : ' a pie');
   }
 
@@ -520,7 +523,7 @@
 
   // ---------- Enlaces ----------
   function direccionEnlace() {
-    const r = dibujada, puntosE = puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: p.texto === 'Punto en el mapa' ? '' : p.texto || '' }; });
+    const r = dibujada, puntosE = puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: anonimo(p.texto) ? '' : p.texto }; });
     const forma = r.guiada || circular && !r.vuelta ? { forma: 'guia' } : circular ? { forma: 'vuelta', ...r.vuelta } : { forma: 'puntos' };
     return location.href.split(/[?#]/)[0] + '#' + Enlace.crear({ modo, titulo: titulo(), nivel: r.nivel ?? 3, ...forma, metros: r.distancia, puntos: puntosE, guia: Enlace.guia(r.coords) });
   }
@@ -788,7 +791,7 @@
   async function buscar(letra) {
     const p = buscarPunto(letra), q = (p.texto || '').trim();
     const lista = $('lista-' + letra);
-    if (!q || q === 'Punto en el mapa') return;
+    if (anonimo(q)) return;
     const boton = $('form-' + letra).querySelector('button[type=submit]');
     boton.disabled = true;
     const decir = t => lista.replaceChildren(Object.assign(document.createElement('li'), { className: 'nota', textContent: t }));
@@ -950,6 +953,12 @@
     },
     alCargar() { if (dibujada) pintar(); }
   });
+  const alPunto = id => (...x) => poner(id, ...x);
+  posicion = Posicion({
+    mapa, limites: CATALUNYA, esIphone, salirDesde: alPunto('A'),
+    usos: () => circular ? [['Empezar y acabar aquí', alPunto('A')]]
+      : [['Empezar aquí', alPunto('A')], ['Acabar aquí', alPunto('B')], ...(completos() && puntos.length - 2 < MAX_PARADAS ? [['Pasar por aquí', pasarPor]] : [])]
+  });
   senales = Senales({
     mapa, actual: () => dibujada, modo: () => modo,
     mirar(t) {
@@ -978,7 +987,7 @@
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
-      paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si);
+      posicion.ocultar(si); paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si);
       $('aviso-mapa').hidden = true;
       if (!si && pendiente) { const x = pendiente; pendiente = null; setTimeout(() => abrir(x)); }
     }

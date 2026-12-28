@@ -304,8 +304,7 @@ const Guia = app => {
     viaje.yo.clearLayers();
     L.circle(p, { radius: accuracy, color: '#0b6bff', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(viaje.yo);
     if (s === 'fuera') L.polyline([p, u.p], { color: '#111', weight: 3, dashArray: '3 8', interactive: false }).addTo(viaje.yo);
-    const gira = heading != null && !isNaN(heading) && speed > 0.4;
-    L.marker(p, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: 'yo', iconSize: [34, 34], html: `<svg viewBox="0 0 34 34" style="transform:rotate(${gira ? Math.round(heading) : 0}deg)">${gira ? '<path d="M17 0 24 10H10Z"/>' : ''}<circle cx="17" cy="17" r="9"/></svg>` }) }).addTo(viaje.yo);
+    L.marker(p, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: Posicion.icono(heading, speed) }).addTo(viaje.yo);
     viaje.p = p;
 
     if (s === 'dentro') {

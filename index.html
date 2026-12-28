@@ -756,6 +756,11 @@ button:disabled { opacity: .5; cursor: wait; }
 .foto[aria-pressed=true] { background: var(--tinta); color: #fff; }
 .foto { box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
 .guiando #paradas, .guiando #fuentes { display: none; }
+.donde { width: 44px; padding: 0; display: grid; place-items: center; border: 0; box-shadow: 0 1px 5px #0005; }
+.donde svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.donde .lleno { fill: currentColor; stroke: none; }
+.donde[aria-pressed=true] { background: #0b6bff; color: #fff; }
+.aviso-paradas.mal { border-left: 4px solid var(--rojo); }
 .aviso-paradas { margin: 0; padding: 6px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; font-size: 14px; }
 .pt { display: grid; place-items: center; }
 .pt span { width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid #fff; border-radius: 6px; background: #00705c; box-shadow: 0 1px 3px #0007; }
@@ -886,6 +891,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   <div id="puntos"></div>
   <button id="anadir" class="anadir" type="button">+ Añadir parada</button>
   <div class="acciones">
+    <button id="salir-aqui" class="texto" type="button">Salir desde donde estoy</button>
     <button id="volver" class="texto" type="button" hidden>Acabar en la salida</button>
     <button id="intercambiar" class="texto" type="button" hidden>Invertir recorrido</button>
   </div>
@@ -1003,7 +1009,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   </section>
   <div class="pie">
     <p>Versión de prueba. Los tiempos son aproximados y sin pausas. Los avisos dependen de lo que hay en los mapas: puede faltar alguno.</p>
-    <p>Las rutas que guardas y tu posición se quedan en este aparato. Solo sale de aquí una ruta si tú envías su enlace o su archivo. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
+    <p>Las rutas que guardas y tu posición se quedan en este aparato; si pones tu posición como salida, llegada o parada, se envía como cualquier otro punto. Solo sale de aquí una ruta si tú envías su enlace o su archivo. Para calcular la ruta envía los puntos a BRouter y lo que buscas a OpenStreetMap. Para los mapas y los avisos pide la zona de la ruta al ICGC y al Ministerio.</p>
   </div>
 </main>
 <section id="guia" class="guia" aria-label="Seguir la ruta" hidden>
@@ -1018,7 +1024,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   <div id="g-grafico" class="p-grafico" aria-hidden="true"></div>
   <p class="nota">Deja la web abierta y la pantalla encendida: apagada, no recibe tu posición. Gasta batería.</p>
 </section>
-<div class="zona-mapa"><div id="mapa"></div><div class="mandos"><div class="m-avisos"><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><p id="aviso-fuentes" class="aviso-paradas" role="status" hidden></p></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="paradas" class="foto" type="button" aria-pressed="false">Ver paradas</button><button id="fuentes" class="foto" type="button" aria-pressed="false">Agua y refugios</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
+<div class="zona-mapa"><div id="mapa"></div><div class="mandos"><div class="m-avisos"><p id="aviso-posicion" class="aviso-paradas" role="status" hidden></p><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><p id="aviso-fuentes" class="aviso-paradas" role="status" hidden></p></div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="paradas" class="foto" type="button" aria-pressed="false">Ver paradas</button><button id="fuentes" class="foto" type="button" aria-pressed="false">Agua y refugios</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
 <script id="perfil-pie" type="text/plain"># Perfil a pie de Mapa de camins para BRouter.
 # Orden de preferencia: camino fiable > camino rural > carretera tranquila > sendero dudoso > carretera con trafico.
 # 10000 = prohibido.
@@ -3112,6 +3118,126 @@ function Senales({ mapa, actual, modo, mirar, alCargar }) {
   };
 }
 </script>
+<script>// El botón "Dónde estoy" y salir desde la posición. "app" trae lo que hace falta de la pantalla principal.
+const Posicion = app => {
+  const $ = id => document.getElementById(id), { mapa } = app, capa = L.layerGroup();
+  const dist = Ruta.distanciaTexto;
+  let vigila = null, ultima = null, centrar = false, esperando = null, reloj = null, encuadrada = false, propio = false;
+
+  const control = L.control({ position: 'topright' });
+  control.onAdd = () => {
+    const b = Object.assign(document.createElement('button'), { id: 'donde', type: 'button', className: 'donde', title: 'Dónde estoy' });
+    b.setAttribute('aria-label', 'Dónde estoy'); b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle class="lleno" cx="12" cy="12" r="2.6"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>';
+    L.DomEvent.disableClickPropagation(b);
+    b.addEventListener('click', pulsar);
+    return b;
+  };
+  control.addTo(mapa);
+
+  function decir(t, mal) { $('aviso-posicion').textContent = t; $('aviso-posicion').hidden = !t; $('aviso-posicion').classList.toggle('mal', !!mal); }
+
+  // Primer toque: enseña dónde estás. Si has movido el mapa, vuelve a centrarlo. Si no, lo apaga.
+  function pulsar() {
+    if (vigila === null) { centrar = true; return empezar(); }
+    if (ultima && !centrar) { centrar = true; return ir(); }
+    parar();
+  }
+
+  function empezar() {
+    if (!navigator.geolocation) { esperando = null; return decir('Este navegador no puede dar tu posición.', true); }
+    if (vigila !== null) navigator.geolocation.clearWatch(vigila);
+    capa.addTo(mapa);
+    $('donde').setAttribute('aria-pressed', 'true');
+    if (!ultima) decir('Buscando tu posición…');
+    vigila = navigator.geolocation.watchPosition(situar, fallar, { enableHighAccuracy: true, maximumAge: 2000 });
+  }
+
+  function parar(texto = '') {
+    if (vigila !== null) navigator.geolocation.clearWatch(vigila);
+    clearTimeout(reloj);
+    vigila = ultima = esperando = null; centrar = encuadrada = false;
+    capa.clearLayers().remove();
+    $('donde').setAttribute('aria-pressed', 'false');
+    decir(texto, !!texto);
+  }
+
+  function fallar(e) {
+    if (e.code === 1) return parar('No tengo permiso para ver tu posición. ' + (app.esIphone
+      ? 'En el iPhone: Ajustes, Privacidad y seguridad, Localización. Actívala y permite que esta web la use.'
+      : 'Permite la ubicación para esta web en los ajustes del navegador.'));
+    if (!ultima) decir('No encuentro tu posición. Sigo intentándolo: al aire libre es más fácil.', true);
+  }
+
+  function situar(pos) {
+    if (vigila === null) return;
+    const { latitude, longitude, accuracy, heading, speed } = pos.coords, p = [latitude, longitude];
+    if (!app.limites.contains(p)) return parar('Estás fuera de Cataluña, y este mapa no llega hasta ahí.');
+    ultima = { p, accuracy };
+    decir(accuracy > 150 ? `Posición poco precisa: el error puede ser de ${dist(accuracy)}.` : '');
+    // Con la ficha abierta solo se mueve el punto: así no se cierra mientras se lee.
+    if (capa.punto && capa.hasLayer(capa.punto)) { capa.punto.setLatLng(p).setIcon(Posicion.icono(heading, speed)); capa.circulo.setLatLng(p).setRadius(accuracy); }
+    else {
+      capa.circulo = L.circle(p, { radius: accuracy, color: '#0b6bff', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(capa);
+      capa.punto = L.marker(p, { keyboard: false, title: 'Estás aquí', zIndexOffset: -500, icon: Posicion.icono(heading, speed) }).bindPopup(ficha, { maxWidth: 240 }).addTo(capa);
+    }
+    if (centrar) ir();
+    if (esperando && accuracy <= 60) usarSalida();
+  }
+
+  function ir() {
+    const z = mapa.getZoom();
+    propio = true;
+    mapa.setView(ultima.p, encuadrada ? z : Math.max(z, ultima.accuracy > 1000 ? 12 : 15), { animate: false });
+    propio = false;
+    encuadrada = true;
+  }
+
+  function ficha() {
+    const caja = document.createElement('div'), botones = Object.assign(document.createElement('div'), { className: 'pt-usar' });
+    caja.append(Object.assign(document.createElement('strong'), { textContent: 'Estás aquí' }), botones);
+    for (const [texto, usar] of app.usos()) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: texto });
+      b.addEventListener('click', () => { mapa.closePopup(); if (ultima) usar(...ultima.p, Posicion.NOMBRE); });
+      botones.append(b);
+    }
+    return caja;
+  }
+
+  // Espera unos segundos a que la posición sea buena; con un error de más de 500 m no sirve de salida.
+  function usarSalida() {
+    clearTimeout(reloj);
+    esperando = null;
+    const { p, accuracy } = ultima;
+    if (accuracy > 500) return decir(`Tu posición tiene un error de ${dist(accuracy)}: demasiado para salir desde ahí. Toca el mapa para poner la salida.`, true);
+    centrar = false; // la ruta que salga mandará en el mapa
+    app.salirDesde(...p, Posicion.NOMBRE);
+  }
+  function salirDeAqui() {
+    centrar = true; esperando = true; encuadrada = false;
+    if (vigila === null) empezar(); else if (ultima) ir();
+    if (vigila === null) return;
+    if (ultima && ultima.accuracy <= 60) return usarSalida();
+    clearTimeout(reloj);
+    const mirar = () => { if (esperando) ultima ? usarSalida() : reloj = setTimeout(mirar, 2000); };
+    reloj = setTimeout(mirar, 8000);
+  }
+
+  $('salir-aqui').addEventListener('click', salirDeAqui);
+  // Si el mapa se va a otro sitio, por tu dedo o por enseñar una ruta, deja de seguirte hasta que lo pidas.
+  mapa.on('dragstart', () => { centrar = false; });
+  mapa.on('moveend', () => { if (!propio && ultima && mapa.latLngToContainerPoint(ultima.p).distanceTo(mapa.getSize().divideBy(2)) > 40) centrar = false; });
+  // Al volver a encender la pantalla el iPhone deja la posición parada: se pide otra vez.
+  document.addEventListener('visibilitychange', () => { if (vigila !== null && document.visibilityState === 'visible') empezar(); });
+
+  return { ocultar(si) { if (si) parar(); $('donde').hidden = si; } };
+};
+Posicion.NOMBRE = 'Mi posición';
+Posicion.icono = (rumbo, velocidad) => {
+  const gira = rumbo != null && !isNaN(rumbo) && velocidad > 0.4;
+  return L.divIcon({ className: 'yo', iconSize: [34, 34], html: `<svg viewBox="0 0 34 34" style="transform:rotate(${gira ? Math.round(rumbo) : 0}deg)">${gira ? '<path d="M17 0 24 10H10Z"/>' : ''}<circle cx="17" cy="17" r="9"/></svg>` });
+};
+</script>
 <script>// Guardar rutas en el aparato y seguirlas sin cobertura. "app" trae lo que hace falta de la pantalla principal.
 const Guia = app => {
   const $ = id => document.getElementById(id), { mapa, colores } = app;
@@ -3418,8 +3544,7 @@ const Guia = app => {
     viaje.yo.clearLayers();
     L.circle(p, { radius: accuracy, color: '#0b6bff', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(viaje.yo);
     if (s === 'fuera') L.polyline([p, u.p], { color: '#111', weight: 3, dashArray: '3 8', interactive: false }).addTo(viaje.yo);
-    const gira = heading != null && !isNaN(heading) && speed > 0.4;
-    L.marker(p, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: 'yo', iconSize: [34, 34], html: `<svg viewBox="0 0 34 34" style="transform:rotate(${gira ? Math.round(heading) : 0}deg)">${gira ? '<path d="M17 0 24 10H10Z"/>' : ''}<circle cx="17" cy="17" r="9"/></svg>` }) }).addTo(viaje.yo);
+    L.marker(p, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: Posicion.icono(heading, speed) }).addTo(viaje.yo);
     viaje.p = p;
 
     if (s === 'dentro') {
@@ -3601,9 +3726,12 @@ const Guia = app => {
     $('anadir').textContent = puntos.length > 2 ? '+ Añadir otra parada' : '+ Añadir parada';
     $('volver').hidden = !puntos[0].m || !!puntos[puntos.length - 1].m;
     $('intercambiar').hidden = circular || !completos();
+    $('salir-aqui').hidden = !!puntos[0].m && puntos[0].texto === Posicion.NOMBRE;
     marcar(activo);
   }
 
+  // Textos que no son el nombre de un sitio: ni se buscan ni salen en los títulos.
+  const anonimo = t => !t || t === 'Punto en el mapa' || t === Posicion.NOMBRE;
   const dibujoPin = p => pinDe(letraDe(p));
   const pinDe = letra => L.divIcon({ className: 'pin ' + (letra === 'B' ? 'pin-B' : letra === 'A' ? '' : 'pin-parada'), html: `<span><b>${letra}</b></span>`, iconSize: [36, 44], iconAnchor: [18, 43] });
   const siguiente = () => { const p = puntos.find(x => !x.m); return p ? p.id : null; };
@@ -3923,7 +4051,7 @@ const Guia = app => {
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let guia = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let posicion = null, guia = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -4016,9 +4144,9 @@ const Guia = app => {
     return s && Sol.aviso(s, ruta.segundos, ...ruta.coords[ruta.coords.length - 1]);
   }
 
-  const colocadas = () => puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: p.texto === 'Punto en el mapa' ? '' : p.texto, letra: letraDe(p), nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
+  const colocadas = () => puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: anonimo(p.texto) ? '' : p.texto, letra: letraDe(p), nombre: nombreDe(p).replace(/^la /, '').replace(/^./, c => c.toUpperCase()) }; });
   function tituloRuta(sinNombre) {
-    const de = t => (t && t !== 'Punto en el mapa' ? t : ''), a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
+    const de = t => anonimo(t) ? '' : t, a = de(puntos[0].texto), b = de(puntos[puntos.length - 1].texto);
     return (circular ? `Ruta circular${a ? ' desde ' + a : ''}` : a && b ? `${a} - ${b}` : sinNombre) + (modo === 'bici' ? ' en bici' : ' a pie');
   }
 
@@ -4028,7 +4156,7 @@ const Guia = app => {
 
   // ---------- Enlaces ----------
   function direccionEnlace() {
-    const r = dibujada, puntosE = puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: p.texto === 'Punto en el mapa' ? '' : p.texto || '' }; });
+    const r = dibujada, puntosE = puestos().map(p => { const q = p.m.getLatLng(); return { p: [q.lat, q.lng], texto: anonimo(p.texto) ? '' : p.texto }; });
     const forma = r.guiada || circular && !r.vuelta ? { forma: 'guia' } : circular ? { forma: 'vuelta', ...r.vuelta } : { forma: 'puntos' };
     return location.href.split(/[?#]/)[0] + '#' + Enlace.crear({ modo, titulo: titulo(), nivel: r.nivel ?? 3, ...forma, metros: r.distancia, puntos: puntosE, guia: Enlace.guia(r.coords) });
   }
@@ -4296,7 +4424,7 @@ const Guia = app => {
   async function buscar(letra) {
     const p = buscarPunto(letra), q = (p.texto || '').trim();
     const lista = $('lista-' + letra);
-    if (!q || q === 'Punto en el mapa') return;
+    if (anonimo(q)) return;
     const boton = $('form-' + letra).querySelector('button[type=submit]');
     boton.disabled = true;
     const decir = t => lista.replaceChildren(Object.assign(document.createElement('li'), { className: 'nota', textContent: t }));
@@ -4458,6 +4586,12 @@ const Guia = app => {
     },
     alCargar() { if (dibujada) pintar(); }
   });
+  const alPunto = id => (...x) => poner(id, ...x);
+  posicion = Posicion({
+    mapa, limites: CATALUNYA, esIphone, salirDesde: alPunto('A'),
+    usos: () => circular ? [['Empezar y acabar aquí', alPunto('A')]]
+      : [['Empezar aquí', alPunto('A')], ['Acabar aquí', alPunto('B')], ...(completos() && puntos.length - 2 < MAX_PARADAS ? [['Pasar por aquí', pasarPor]] : [])]
+  });
   senales = Senales({
     mapa, actual: () => dibujada, modo: () => modo,
     mirar(t) {
@@ -4486,7 +4620,7 @@ const Guia = app => {
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
-      paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si);
+      posicion.ocultar(si); paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si);
       $('aviso-mapa').hidden = true;
       if (!si && pendiente) { const x = pendiente; pendiente = null; setTimeout(() => abrir(x)); }
     }
