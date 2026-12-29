@@ -871,12 +871,83 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   h1 { font-size: 18px; }
   .modos { margin-bottom: 8px; }
 }
+/* Rutas circulares. Clase en body: todo (los controles de siempre), inicio (las tres preguntas) o simple (sus resultados). */
+.inicio .panel > :not(#sin-red, #entrada, .pie) { display: none; }
+.e-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.entrada h2 { margin: 0; font-size: 21px; outline: 0; }
+.entrada h3, .e-tiempo label { margin: 20px 0 8px; font-size: 18px; font-weight: 700; }
+.e-tiempo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.e-tiempo label { margin: 0; }
+.e-tiempo output { font-size: 24px; font-weight: 750; color: var(--azul); white-space: nowrap; }
+.e-linea { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 48px; margin: 4px 0 0; background: none; cursor: pointer; }
+.e-linea::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--azul) var(--lleno), var(--linea) var(--lleno)); }
+.e-linea::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--azul) var(--lleno), var(--linea) var(--lleno)); }
+.e-linea::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; margin-top: -12px; border: 4px solid #fff; border-radius: 50%; background: var(--azul); box-shadow: 0 1px 6px #0007; }
+.e-linea::-moz-range-thumb { width: 26px; height: 26px; border: 4px solid #fff; border-radius: 50%; background: var(--azul); box-shadow: 0 1px 6px #0007; }
+.e-marcas { display: flex; justify-content: space-between; padding: 0 17px; color: var(--suave); font-size: 14px; }
+.e-marcas span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
+.entrada, .resumen, .e-toque, #e-todo { display: none; }
+.inicio .entrada { display: block; }
+.simple .panel > :is(.cabeza, #guardadas, .modos, #puntos, #anadir, .acciones, #medida, #bloque-rodeo, #ayuda, #buscar-vueltas, #instalar:not([open])) { display: none; }
+.simple.sin-buscar #buscar-vueltas { display: block; }
+.simple .resumen { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.simple #e-todo { display: block; }
+.resumen p { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.e-lema { margin: 0 0 4px; color: var(--suave); }
+.e-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.e-dos button { min-height: 48px; padding: 4px 8px; font-weight: 600; }
+.entrada [aria-pressed=true] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+#e-sitio { margin-top: 8px; }
+#e-sitio .fila { grid-template-columns: 1fr auto; margin: 0; }
+#e-sitio .fila input { min-height: 48px; }
+#e-sitio .fila.activa input:not(:focus) { border-color: #a9b3bd; box-shadow: none; }
+#e-sitio .icono { width: 48px; min-height: 48px; }
+#e-sitio .letra, #e-sitio #tocar-A { display: none; }
+#e-sitio .lista { margin: 0; }
+.e-aviso { margin: 14px 0 0; }
+.e-aviso:empty { display: none; }
+.e-aviso.mal { padding: 10px 12px; background: #fdf0f0; border-left: 4px solid var(--rojo); }
+#e-buscar { min-height: 54px; margin-top: 20px; font-size: 18px; }
+body:not(.con-ruta) #e-volver { display: none; }
+.e-suave { margin-bottom: 14px; border-color: var(--linea); }
+.tocando:not(.guiando) .e-toque { position: absolute; z-index: 1001; top: 10px; left: 10px; right: 64px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 8px; background: #fff; box-shadow: 0 1px 6px #0006; font-weight: 650; }
+.e-toque.mal { border-left: 4px solid var(--rojo); }
+.simple #resultado > .opciones { margin-top: 4px; }
+@media (max-width: 759px) {
+  .inicio:not(.guiando) .panel { flex: 1 1 auto; max-height: none; border: 0; padding: 14px 18px 24px; }
+  .inicio:not(.guiando, .tocando) .zona-mapa { display: none; }
+  .inicio.tocando .panel { display: none; }
+}
+.tocando #ampliar { display: none; }
 </style>
 </head>
 <body>
 <main class="panel">
   <div class="cabeza"><h1>Mapa de camins</h1><button id="borrar" class="texto" type="button">Borrar</button></div>
   <p id="sin-red" class="estado error" role="status" hidden></p>
+<section id="entrada" class="entrada" aria-labelledby="e-titulo">
+  <div class="e-cabeza"><h2 id="e-titulo" tabindex="-1">Ruta circular</h2><button id="e-cerrar" type="button">Cerrar</button></div>
+  <p class="e-lema">Sales y vuelves al mismo sitio, con la mínima carretera posible.</p>
+  <div class="e-tiempo"><label for="e-horas">¿Cuánto tiempo tienes?</label><output id="e-t-horas" for="e-horas"></output></div>
+  <input id="e-horas" class="e-linea" type="range" min="1" max="8" step="0.5" value="3">
+  <div class="e-marcas" aria-hidden="true"><span>1 h</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8 h</span></div>
+  <h3 id="e-t-sitio">¿Desde dónde sales?</h3>
+  <div class="e-dos" role="group" aria-labelledby="e-t-sitio">
+    <button id="e-aqui" type="button" aria-pressed="false">Donde estoy</button>
+    <button id="e-mapa" type="button">Elegir en el mapa</button>
+  </div>
+  <div id="e-sitio"></div>
+  <h3 id="e-t-modo">¿Cómo vas?</h3>
+  <div class="e-dos" role="group" aria-labelledby="e-t-modo">
+    <button id="e-pie" type="button">A pie</button>
+    <button id="e-bici" type="button">En bici</button>
+  </div>
+  <p id="e-aviso" class="e-aviso" role="status"></p>
+  <button id="e-buscar" class="principal" type="button">Buscar rutas</button>
+  <button id="e-volver" class="ancho" type="button">Volver a las rutas encontradas</button>
+  <button id="e-mas" class="ancho e-suave" type="button">Por kilómetros y más opciones</button>
+</section>
+<section id="resumen" class="resumen" aria-label="Lo que has pedido"><p id="e-resumen"></p><span class="botones"><button id="e-cambiar" type="button">Cambiar</button><button id="e-cerrar-2" type="button">Cerrar</button></span></section>
   <details id="instalar" class="caja" hidden><summary>Usar las rutas sin cobertura en el iPhone</summary>
     <p>Primero hay que poner esta web en la pantalla de inicio, una sola vez:</p>
     <ol><li>Pulsa Compartir en Safari (el cuadrado con una flecha hacia arriba; puede estar dentro del botón de los tres puntos).</li><li>Baja y elige "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, y busca y guarda allí tus rutas.</li></ol>
@@ -4679,6 +4750,147 @@ const Guia = app => {
   textoRodeo();
   textoCuanto();
   activar('A');
+  // ---------- Pantalla de rutas circulares ----------
+  // construir.js mete este trozo dentro de app.js: por eso usa sus variables y envuelve sus funciones.
+  {
+    const cuerpo = document.body.classList, PANTALLAS = ['inicio', 'simple', 'todo'];
+    let alElegir = false, situando = false, olvidada = false; // buscar en cuanto haya salida; esperando la posición
+    const crear = (tipo, datos, ...hijos) => { const e = Object.assign(document.createElement(tipo), datos); e.append(...hijos); return e; };
+    const salida = () => puntos[0], escrito = () => (salida().texto || '').trim();
+    // El texto se ha cambiado después de poner el punto: ese punto ya no es lo que pone.
+    const listo = () => !!salida().m && !salida().cambiado && !situando;
+    const avisar = (t, mal) => { $('e-aviso').textContent = t; $('e-aviso').classList.toggle('mal', !!mal); };
+
+    const toque = crear('div', { className: 'e-toque' }, crear('span', { id: 'e-toque' }), crear('button', { id: 'e-cancelar', type: 'button', textContent: 'Cancelar' }));
+    document.querySelector('.zona-mapa').append(toque);
+    $('borrar').before(crear('button', { id: 'e-sencilla', type: 'button', className: 'texto', textContent: 'Vista sencilla' }));
+    $('resultado').after(crear('button', { id: 'e-todo', type: 'button', className: 'ancho e-suave', textContent: 'Ver todas las opciones' }));
+    // En los resultados de esta pantalla van primero las rutas y queda plegado lo menos usado. Fuera de ella, todo vuelve a su sitio.
+    const hijos = [...$('resultado').children], v = hijos.findIndex(e => e.classList.contains('vistas')), e = hijos.findIndex(x => x.tagName === 'H2' && x.nextElementSibling.classList.contains('enviar'));
+    const pliegues = [['Enviar o descargar', hijos.slice(e, v)], ['Carretera, confianza, agua y cuestas', hijos.slice(v)]].map(([titulo, nodos]) => ({ nodos, caja: crear('details', { className: 'caja' }, crear('summary', { textContent: titulo })) }));
+    function ordenar(sencillo) {
+      if (pliegues[0].caja.isConnected === sencillo) return;
+      for (const { nodos, caja } of pliegues)
+        if (sencillo) { caja.open = false; nodos[0].before(caja); caja.append(...nodos); } else { caja.after(...nodos); caja.remove(); }
+      if (sencillo) $('otras-vueltas').after($('avisos')); else $('opciones').before($('avisos'));
+      // La hora de salida solo hace falta para saber cuándo se llega: aquí va junto a ese dato.
+      $(sencillo ? 't-llegada' : 'ayuda').before(document.querySelector('.salida'));
+    }
+
+    function marcarEntrada() {
+      const h = $('e-horas'), texto = Ruta.tiempoTexto(cuanto.tiempo * 3600);
+      h.value = cuanto.tiempo;
+      h.style.setProperty('--lleno', `calc(17px + (100% - 34px) * ${(cuanto.tiempo - 1) / 7})`);
+      h.setAttribute('aria-valuetext', texto);
+      $('e-t-horas').textContent = texto;
+      $('e-sencilla').hidden = !circular || !cuerpo.contains('todo');
+      for (const m of ['pie', 'bici']) $('e-' + m).setAttribute('aria-pressed', String(m === modo));
+      $('e-aqui').setAttribute('aria-pressed', String(listo() && salida().texto === Posicion.NOMBRE));
+      if (cuerpo.contains('inicio') && $('texto-A')) $('texto-A').placeholder = 'O escribe un pueblo o lugar';
+      const sitio = !anonimo(salida().texto) ? 'desde ' + salida().texto : salida().texto === Posicion.NOMBRE ? 'desde donde estás' : 'desde el punto del mapa';
+      $('e-resumen').textContent = `${medida === 'tiempo' ? Ruta.tiempoTexto(cuanto.tiempo * 3600) : cuanto.km[modo] + ' km'} ${modo === 'bici' ? 'en bici' : 'a pie'} ${sitio}`;
+    }
+
+    function pantalla(cual) {
+      const antes = PANTALLAS.find(p => cuerpo.contains(p));
+      alElegir = false;
+      if (cual === 'todo' && situando) { situando = false; olvidada = true; }
+      cuerpo.remove(...PANTALLAS, 'tocando');
+      cuerpo.add(cual);
+      if (cual === 'inicio') {
+        ampliar(false);
+        $('e-sitio').append($('puntos'));
+        if (medida !== 'tiempo') $('por-tiempo').click();
+        avisar('');
+      } else $('anadir').before($('puntos'));
+      ordenar(cual !== 'todo');
+      if (cual !== antes) document.querySelector('.panel').scrollTop = 0;
+      pintarPuntos();
+      mapa.invalidateSize({ animate: false });
+    }
+
+    function lanzar() {
+      pantalla('simple');
+      mapa.setView(salida().m.getLatLng(), 13, { animate: false });
+      calcularVueltas();
+    }
+
+    async function pulsarBuscar() {
+      if (listo()) return lanzar();
+      if (situando) { alElegir = true; return avisar('Busco tu posición y empiezo…'); }
+      if (!escrito()) return avisar('Dime desde dónde sales: tu posición, un punto del mapa o el nombre de un sitio.', true);
+      alElegir = true;
+      avisar('');
+      $('e-buscar').disabled = true;
+      await buscar('A');
+      $('e-buscar').disabled = false;
+      if (!alElegir) return; // mientras buscaba se ha cerrado la pantalla o se ha escrito otra cosa
+      const sitios = $('lista-A').querySelectorAll('button');
+      if (!sitios.length) alElegir = false; // el motivo ya sale en la lista
+      else if (sitios.length === 1) sitios[0].click();
+      else avisar('Elige el sitio en la lista y empiezo a buscar.');
+    }
+
+    function tocar(si) {
+      cuerpo.toggle('tocando', si);
+      toque.classList.remove('mal');
+      $('e-toque').textContent = 'Toca el mapa: ¿desde dónde sales?';
+      activar(si ? 'A' : siguiente());
+      mapa.invalidateSize({ animate: false });
+    }
+
+    // Se añade lo de esta pantalla a lo que ya hace cada función.
+    const envolver = (base, despues) => function (...x) { const r = base.apply(this, x); despues(...x); return r; };
+    pintarPuntos = envolver(pintarPuntos, marcarEntrada);
+    colocar = envolver(colocar, p => { p.cambiado = false; });
+    pedir = envolver(pedir, () => { cuerpo.add('sin-buscar'); marcarEntrada(); });
+    calcularVueltas = envolver(calcularVueltas, () => cuerpo.remove('sin-buscar'));
+    estado = envolver(estado, (t, mal) => { if (mal && cuerpo.contains('tocando')) { $('e-toque').textContent = t; toque.classList.add('mal'); } else if (mal && cuerpo.contains('inicio')) avisar(t, true); });
+    const ponerBase = poner;
+    poner = (id, lat, lon, nombre) => {
+      // Si mientras llegaba la posición se ha escrito otro sitio o se está tocando el mapa, manda eso.
+      if (nombre === Posicion.NOMBRE && !situando && cuerpo.contains('inicio') && (salida().cambiado || cuerpo.contains('tocando'))) return;
+      // Tampoco cuenta la posición que se pidió en una pantalla que ya se ha cerrado.
+      if (nombre === Posicion.NOMBRE && olvidada) { olvidada = false; return; }
+      if (id === 'A') situando = false;
+      ponerBase(id, lat, lon, nombre);
+      if (id !== 'A' || !listo()) return;
+      if (!cuerpo.contains('inicio')) return;
+      if (cuerpo.contains('tocando')) tocar(false);
+      avisar('');
+      if (alElegir) lanzar();
+    };
+    // La pantalla cambia antes de abrir la ruta, para que el mapa ya tenga su tamaño al encuadrarla.
+    const abrirBase = abrir;
+    abrir = x => { if (!guia.activa()) { cuerpo.remove('sin-buscar'); pantalla('todo'); } abrirBase(x); };
+
+    $('puntos').addEventListener('input', x => { if (x.target.id === 'texto-A') { salida().cambiado = true; situando = alElegir = false; avisar(''); marcarEntrada(); } });
+    $('salir-aqui').addEventListener('click', () => { olvidada = false; });
+    $('e-aqui').addEventListener('click', () => { alElegir = false; situando = true; avisar(''); $('salir-aqui').click(); });
+    $('e-mapa').addEventListener('click', () => { situando = alElegir = false; avisar(''); tocar(true); });
+    $('e-cancelar').addEventListener('click', () => tocar(false));
+    for (const m of ['pie', 'bici']) $('e-' + m).addEventListener('click', () => { $('modo-' + m).click(); marcarEntrada(); });
+    $('e-buscar').addEventListener('click', pulsarBuscar);
+    $('e-volver').addEventListener('click', () => pantalla('simple'));
+    $('e-cambiar').addEventListener('click', () => pantalla('inicio'));
+    $('e-sencilla').addEventListener('click', () => pantalla('inicio'));
+    $('e-todo').addEventListener('click', () => pantalla('todo'));
+    $('e-mas').addEventListener('click', () => pantalla('todo'));
+    $('e-horas').addEventListener('input', () => { cuanto.tiempo = +$('e-horas').value; textoCuanto(); if (hechas.length || calculando) pedir(); marcarEntrada(); });
+    // Se abre al pulsar "Ruta circular"; al cerrarla se vuelve a ir de A a B, con los puntos que hubiera.
+    $('tipo-vuelta').addEventListener('click', () => { pantalla('inicio'); $('e-titulo').focus({ preventScroll: true }); });
+    for (const id of ['e-cerrar', 'e-cerrar-2']) $(id).addEventListener('click', () => { pantalla('todo'); $('tipo-ida').click(); $('tipo-vuelta').focus({ preventScroll: true }); });
+    // En el móvil el mapa no se ve en esta pantalla: lo que dice de la posición se repite aquí.
+    new MutationObserver(() => {
+      const a = $('aviso-posicion'), mal = a.classList.contains('mal');
+      if (!cuerpo.contains('inicio') || !situando) return;
+      if (mal && !/Sigo intentándolo/.test(a.textContent)) situando = alElegir = false;
+      if (!a.hidden) avisar(a.textContent, mal);
+    }).observe($('aviso-posicion'), { childList: true, attributes: true });
+
+    cuerpo.add('todo');
+    marcarEntrada();
+  }
   addEventListener('hashchange', abrirDireccion);
   if (!abrirDireccion()) subirPerfil(modo).catch(() => {});
 })();

@@ -1,8 +1,8 @@
-  // ---------- Entrada sencilla (en prueba) ----------
-  // construir.js mete este trozo dentro de app.js solo en sencilla.html: por eso usa sus variables y envuelve sus funciones.
+// ---------- Pantalla de rutas circulares ----------
+  // construir.js mete este trozo dentro de app.js: por eso usa sus variables y envuelve sus funciones.
   {
     const cuerpo = document.body.classList, PANTALLAS = ['inicio', 'simple', 'todo'];
-    let alElegir = false, situando = false; // buscar en cuanto haya salida; esperando la posición
+    let alElegir = false, situando = false, olvidada = false; // buscar en cuanto haya salida; esperando la posición
     const crear = (tipo, datos, ...hijos) => { const e = Object.assign(document.createElement(tipo), datos); e.append(...hijos); return e; };
     const salida = () => puntos[0], escrito = () => (salida().texto || '').trim();
     // El texto se ha cambiado después de poner el punto: ese punto ya no es lo que pone.
@@ -11,47 +11,48 @@
 
     const toque = crear('div', { className: 'e-toque' }, crear('span', { id: 'e-toque' }), crear('button', { id: 'e-cancelar', type: 'button', textContent: 'Cancelar' }));
     document.querySelector('.zona-mapa').append(toque);
-    $('borrar').before(crear('button', { id: 'e-sencilla', type: 'button', className: 'texto', textContent: 'Entrada sencilla' }));
+    $('borrar').before(crear('button', { id: 'e-sencilla', type: 'button', className: 'texto', textContent: 'Vista sencilla' }));
     $('resultado').after(crear('button', { id: 'e-todo', type: 'button', className: 'ancho e-suave', textContent: 'Ver todas las opciones' }));
-    $('e-horas').append(...[1, 2, 3, 4, 5, 6, 7, 8].map(h => {
-      const b = crear('button', { type: 'button', textContent: h + ' h' });
-      b.dataset.horas = h;
-      b.addEventListener('click', () => { cuanto.tiempo = h; textoCuanto(); if (hechas.length || calculando) pedir(); marcarEntrada(); });
-      return b;
-    }));
-
-    // En los resultados, primero las rutas y lo menos usado plegado.
-    $('otras-vueltas').after($('avisos'));
-    const plegar = (titulo, nodos) => { const d = crear('details', { className: 'caja' }, crear('summary', { textContent: titulo })); nodos[0].before(d); d.append(...nodos); return d; };
+    // En los resultados de esta pantalla van primero las rutas y queda plegado lo menos usado. Fuera de ella, todo vuelve a su sitio.
     const hijos = [...$('resultado').children], v = hijos.findIndex(e => e.classList.contains('vistas')), e = hijos.findIndex(x => x.tagName === 'H2' && x.nextElementSibling.classList.contains('enviar'));
-    const plegados = [plegar('Enviar o descargar', hijos.slice(e, v)), plegar('Carretera, confianza, agua y cuestas', hijos.slice(v))];
+    const pliegues = [['Enviar o descargar', hijos.slice(e, v)], ['Carretera, confianza, agua y cuestas', hijos.slice(v)]].map(([titulo, nodos]) => ({ nodos, caja: crear('details', { className: 'caja' }, crear('summary', { textContent: titulo })) }));
+    function ordenar(sencillo) {
+      if (pliegues[0].caja.isConnected === sencillo) return;
+      for (const { nodos, caja } of pliegues)
+        if (sencillo) { caja.open = false; nodos[0].before(caja); caja.append(...nodos); } else { caja.after(...nodos); caja.remove(); }
+      if (sencillo) $('otras-vueltas').after($('avisos')); else $('opciones').before($('avisos'));
+      // La hora de salida solo hace falta para saber cuándo se llega: aquí va junto a ese dato.
+      $(sencillo ? 't-llegada' : 'ayuda').before(document.querySelector('.salida'));
+    }
 
     function marcarEntrada() {
-      for (const b of $('e-horas').children) b.setAttribute('aria-pressed', String(+b.dataset.horas === cuanto.tiempo));
+      const h = $('e-horas'), texto = Ruta.tiempoTexto(cuanto.tiempo * 3600);
+      h.value = cuanto.tiempo;
+      h.style.setProperty('--lleno', `calc(17px + (100% - 34px) * ${(cuanto.tiempo - 1) / 7})`);
+      h.setAttribute('aria-valuetext', texto);
+      $('e-t-horas').textContent = texto;
+      $('e-sencilla').hidden = !circular || !cuerpo.contains('todo');
       for (const m of ['pie', 'bici']) $('e-' + m).setAttribute('aria-pressed', String(m === modo));
       $('e-aqui').setAttribute('aria-pressed', String(listo() && salida().texto === Posicion.NOMBRE));
       if (cuerpo.contains('inicio') && $('texto-A')) $('texto-A').placeholder = 'O escribe un pueblo o lugar';
       const sitio = !anonimo(salida().texto) ? 'desde ' + salida().texto : salida().texto === Posicion.NOMBRE ? 'desde donde estás' : 'desde el punto del mapa';
-      $('e-resumen').textContent = abierta ? abierta.titulo || 'Ruta' : `${medida === 'tiempo' ? cuanto.tiempo.toLocaleString('es') + ' h' : cuanto.km[modo] + ' km'} ${modo === 'bici' ? 'en bici' : 'a pie'} ${sitio}`;
-      $('e-cambiar').textContent = abierta ? 'Nueva ruta' : 'Cambiar';
+      $('e-resumen').textContent = `${medida === 'tiempo' ? Ruta.tiempoTexto(cuanto.tiempo * 3600) : cuanto.km[modo] + ' km'} ${modo === 'bici' ? 'en bici' : 'a pie'} ${sitio}`;
     }
 
     function pantalla(cual) {
       const antes = PANTALLAS.find(p => cuerpo.contains(p));
       alElegir = false;
+      if (cual === 'todo' && situando) { situando = false; olvidada = true; }
       cuerpo.remove(...PANTALLAS, 'tocando');
       cuerpo.add(cual);
       if (cual === 'inicio') {
         ampliar(false);
         $('e-sitio').append($('puntos'));
-        if (!circular) $('tipo-vuelta').click();
         if (medida !== 'tiempo') $('por-tiempo').click();
-        if (!Number.isInteger(cuanto.tiempo)) { cuanto.tiempo = Math.floor(cuanto.tiempo); textoCuanto(); if (hechas.length || calculando) pedir(); }
         avisar('');
       } else $('anadir').before($('puntos'));
-      // La hora de salida solo hace falta para saber cuándo se llega: aquí va junto a ese dato.
-      (cual === 'todo' ? $('ayuda') : $('t-llegada')).before(document.querySelector('.salida'));
-      if (cual !== antes) { for (const d of plegados) d.open = cual === 'todo'; document.querySelector('.panel').scrollTop = 0; }
+      ordenar(cual !== 'todo');
+      if (cual !== antes) document.querySelector('.panel').scrollTop = 0;
       pintarPuntos();
       mapa.invalidateSize({ animate: false });
     }
@@ -71,6 +72,7 @@
       $('e-buscar').disabled = true;
       await buscar('A');
       $('e-buscar').disabled = false;
+      if (!alElegir) return; // mientras buscaba se ha cerrado la pantalla o se ha escrito otra cosa
       const sitios = $('lista-A').querySelectorAll('button');
       if (!sitios.length) alElegir = false; // el motivo ya sale en la lista
       else if (sitios.length === 1) sitios[0].click();
@@ -95,7 +97,9 @@
     const ponerBase = poner;
     poner = (id, lat, lon, nombre) => {
       // Si mientras llegaba la posición se ha escrito otro sitio o se está tocando el mapa, manda eso.
-      if (nombre === Posicion.NOMBRE && cuerpo.contains('inicio') && (salida().cambiado || cuerpo.contains('tocando'))) return;
+      if (nombre === Posicion.NOMBRE && !situando && cuerpo.contains('inicio') && (salida().cambiado || cuerpo.contains('tocando'))) return;
+      // Tampoco cuenta la posición que se pidió en una pantalla que ya se ha cerrado.
+      if (nombre === Posicion.NOMBRE && olvidada) { olvidada = false; return; }
       if (id === 'A') situando = false;
       ponerBase(id, lat, lon, nombre);
       if (id !== 'A' || !listo()) return;
@@ -106,13 +110,11 @@
     };
     // La pantalla cambia antes de abrir la ruta, para que el mapa ya tenga su tamaño al encuadrarla.
     const abrirBase = abrir;
-    abrir = x => { if (!guia.activa()) { cuerpo.remove('sin-buscar'); pantalla('simple'); } abrirBase(x); };
-    // Los enlaces que se envían llevan a la web de siempre: seguirán valiendo aunque se descarte esta prueba.
-    const enlaceBase = direccionEnlace;
-    direccionEnlace = () => enlaceBase().replace('sencilla.html#', '#');
+    abrir = x => { if (!guia.activa()) { cuerpo.remove('sin-buscar'); pantalla('todo'); } abrirBase(x); };
 
     $('puntos').addEventListener('input', x => { if (x.target.id === 'texto-A') { salida().cambiado = true; situando = alElegir = false; avisar(''); marcarEntrada(); } });
-    $('e-aqui').addEventListener('click', () => { alElegir = false; situando = true; salida().cambiado = false; avisar(''); $('salir-aqui').click(); });
+    $('salir-aqui').addEventListener('click', () => { olvidada = false; });
+    $('e-aqui').addEventListener('click', () => { alElegir = false; situando = true; avisar(''); $('salir-aqui').click(); });
     $('e-mapa').addEventListener('click', () => { situando = alElegir = false; avisar(''); tocar(true); });
     $('e-cancelar').addEventListener('click', () => tocar(false));
     for (const m of ['pie', 'bici']) $('e-' + m).addEventListener('click', () => { $('modo-' + m).click(); marcarEntrada(); });
@@ -121,7 +123,11 @@
     $('e-cambiar').addEventListener('click', () => pantalla('inicio'));
     $('e-sencilla').addEventListener('click', () => pantalla('inicio'));
     $('e-todo').addEventListener('click', () => pantalla('todo'));
-    $('e-ida').addEventListener('click', () => { pantalla('todo'); $('tipo-ida').click(); });
+    $('e-mas').addEventListener('click', () => pantalla('todo'));
+    $('e-horas').addEventListener('input', () => { cuanto.tiempo = +$('e-horas').value; textoCuanto(); if (hechas.length || calculando) pedir(); marcarEntrada(); });
+    // Se abre al pulsar "Ruta circular"; al cerrarla se vuelve a ir de A a B, con los puntos que hubiera.
+    $('tipo-vuelta').addEventListener('click', () => { pantalla('inicio'); $('e-titulo').focus({ preventScroll: true }); });
+    for (const id of ['e-cerrar', 'e-cerrar-2']) $(id).addEventListener('click', () => { pantalla('todo'); $('tipo-ida').click(); $('tipo-vuelta').focus({ preventScroll: true }); });
     // En el móvil el mapa no se ve en esta pantalla: lo que dice de la posición se repite aquí.
     new MutationObserver(() => {
       const a = $('aviso-posicion'), mal = a.classList.contains('mal');
@@ -130,7 +136,6 @@
       if (!a.hidden) avisar(a.textContent, mal);
     }).observe($('aviso-posicion'), { childList: true, attributes: true });
 
-    // Con un enlace de ruta en la dirección se va directo a esa ruta (preparar la vuelta borraría el enlace).
-    const enlace = Enlace.leer(location.hash);
-    pantalla(enlace && !enlace.error ? 'simple' : 'inicio');
+    cuerpo.add('todo');
+    marcarEntrada();
   }

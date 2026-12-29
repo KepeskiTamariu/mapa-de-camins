@@ -1033,6 +1033,7 @@
   textoRodeo();
   textoCuanto();
   activar('A');
+  /*CIRCULAR*/
   addEventListener('hashchange', abrirDireccion);
   if (!abrirDireccion()) subirPerfil(modo).catch(() => {});
 })();

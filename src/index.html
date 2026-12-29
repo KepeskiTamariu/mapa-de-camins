@@ -20,6 +20,29 @@
 <main class="panel">
   <div class="cabeza"><h1>Mapa de camins</h1><button id="borrar" class="texto" type="button">Borrar</button></div>
   <p id="sin-red" class="estado error" role="status" hidden></p>
+<section id="entrada" class="entrada" aria-labelledby="e-titulo">
+  <div class="e-cabeza"><h2 id="e-titulo" tabindex="-1">Ruta circular</h2><button id="e-cerrar" type="button">Cerrar</button></div>
+  <p class="e-lema">Sales y vuelves al mismo sitio, con la mínima carretera posible.</p>
+  <div class="e-tiempo"><label for="e-horas">¿Cuánto tiempo tienes?</label><output id="e-t-horas" for="e-horas"></output></div>
+  <input id="e-horas" class="e-linea" type="range" min="1" max="8" step="0.5" value="3">
+  <div class="e-marcas" aria-hidden="true"><span>1 h</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8 h</span></div>
+  <h3 id="e-t-sitio">¿Desde dónde sales?</h3>
+  <div class="e-dos" role="group" aria-labelledby="e-t-sitio">
+    <button id="e-aqui" type="button" aria-pressed="false">Donde estoy</button>
+    <button id="e-mapa" type="button">Elegir en el mapa</button>
+  </div>
+  <div id="e-sitio"></div>
+  <h3 id="e-t-modo">¿Cómo vas?</h3>
+  <div class="e-dos" role="group" aria-labelledby="e-t-modo">
+    <button id="e-pie" type="button">A pie</button>
+    <button id="e-bici" type="button">En bici</button>
+  </div>
+  <p id="e-aviso" class="e-aviso" role="status"></p>
+  <button id="e-buscar" class="principal" type="button">Buscar rutas</button>
+  <button id="e-volver" class="ancho" type="button">Volver a las rutas encontradas</button>
+  <button id="e-mas" class="ancho e-suave" type="button">Por kilómetros y más opciones</button>
+</section>
+<section id="resumen" class="resumen" aria-label="Lo que has pedido"><p id="e-resumen"></p><span class="botones"><button id="e-cambiar" type="button">Cambiar</button><button id="e-cerrar-2" type="button">Cerrar</button></span></section>
   <details id="instalar" class="caja" hidden><summary>Usar las rutas sin cobertura en el iPhone</summary>
     <p>Primero hay que poner esta web en la pantalla de inicio, una sola vez:</p>
     <ol><li>Pulsa Compartir en Safari (el cuadrado con una flecha hacia arriba; puede estar dentro del botón de los tres puntos).</li><li>Baja y elige "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, y busca y guarda allí tus rutas.</li></ol>
