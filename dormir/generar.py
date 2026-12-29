@@ -18,6 +18,9 @@ TOPE, JUNTO, AISLADO = 8, 1300, 600  # metros hasta el centro del pueblo; metros
 def clase(t):
     if t.get('access') in CERRADO or t.get('group_only') == 'yes' or t.get('scout') == 'yes' or 'abandoned' in t or 'disused' in t:
         return None
+    # Las casas de colonias son para grupos.
+    if re.search(r'col[oò]nies|colonias', t.get('name', ''), re.I):
+        return None
     if t.get('amenity') == 'shelter' and t.get('shelter_type') == 'basic_hut':
         return 1
     return TURISMO.get(t.get('tourism'))
@@ -56,7 +59,26 @@ class Rejilla:
         return min((q for q in todo if q[0] <= radio), key=lambda q: q[0], default=None)
 
 
+def cataluna(entrada):
+    """El archivo trae también un borde de Francia, Andorra y Aragón: se corta con el límite oficial que hay en el mapa."""
+    es = lambda t: t.get('ISO3166-2') == 'ES-CT'
+    for o in osmium.FileProcessor(entrada).with_areas(osmium.filter.TagFilter(('ISO3166-2', 'ES-CT'))):
+        if o.is_area() and es(dict(o.tags)):
+            return [[(n.lat, n.lon) for n in anillo] for anillo in o.outer_rings()], [[(n.lat, n.lon) for n in x] for a in o.outer_rings() for x in o.inner_rings(a)]
+    sys.exit('No encuentro el límite de Cataluña. No se cambia nada.')
+
+
+def dentro(lat, lon, anillo):
+    si, (a, b) = False, anillo[-1]
+    for c, d in anillo:
+        if (a > lat) != (c > lat) and lon < (d - b) * (lat - a) / (c - a) + b:
+            si = not si
+        a, b = c, d
+    return si
+
+
 def main(entrada, salida):
+    fuera, huecos = cataluna(entrada)
     camas, pueblos = [], []
     lector = osmium.FileProcessor(entrada).with_locations().with_filter(osmium.filter.KeyFilter('tourism', 'amenity', 'place'))
     fecha = lector.header.get('osmosis_replication_timestamp', '')[:10]
@@ -103,7 +125,9 @@ def main(entrada, salida):
         if q:
             q[1][5].append((q[0], c))
         else:
-            s = [c[2], c[3], c[1] or 'Refugio sin nombre', 0, False, [(0, c)]]
+            cerca = centros.cerca(c[2], c[3], 2000)
+            nombre = c[1] or 'Refugio sin nombre'
+            s = [c[2], c[3], f'{nombre} ({cerca[1][2]})' if cerca and cerca[1][2].lower() not in nombre.lower() else nombre, 0, False, [(0, c)]]
             aislados.append(s)
             sueltas.pon(c[2], c[3], s)
 
@@ -111,6 +135,8 @@ def main(entrada, salida):
     for lat, lon, nombre, tipo, caserio, l in pueblos + aislados:
         if not l and caserio:
             continue  # un caserío donde no consta dónde dormir no sirve de final de etapa
+        if not any(dentro(lat, lon, a) for a in fuera) or any(dentro(lat, lon, a) for a in huecos):
+            continue
         # Se enseñan pocos y variados: primero lo sencillo, y de cada clase lo más céntrico.
         por = collections.defaultdict(list)
         for d, c in sorted(l, key=lambda x: (x[0], x[1][1])):
