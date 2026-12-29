@@ -28,3 +28,10 @@ const pedir = async p => { const t = p.slice(1).map((q, i) => recta(p[i], q)); r
   assert(!r2.fallo); assert.equal(r2.etapas.length, 6);
   console.log('viaje: bien');
 })().catch(e => { console.error(e); process.exit(1); });
+
+// Alojamientos junto a una ruta: cuenta la distancia al camino, no a sus vértices.
+{
+  const c = [[41.9, 2.2], [41.9, 2.4]], junto = Viaje.camasCerca([[5, 'a', 41.905, 2.3], [5, 'b', 41.92, 2.3], [3, 'c', 41.901, 2.25]], c, 'pie');
+  assert.deepEqual(junto.map(x => x.cama[1]), ['c', 'a']);
+  assert.deepEqual(Viaje.camasCerca([[5, 'b', 41.915, 2.3]], c, 'bici').length, 1);
+}

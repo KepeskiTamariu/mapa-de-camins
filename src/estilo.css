@@ -186,7 +186,7 @@ ul.guardadas { list-style: none; margin: 0; padding: 0; }
   .guia { flex: 0 0 auto; max-height: 48dvh; padding: 10px 14px; border: 0; border-top: 1px solid var(--linea); }
   .mandos { bottom: 42px; right: 12px; gap: 6px; }
   .foto { padding: 0 10px; font-size: 15px; }
-  .con-ficha .foto { display: none; }
+  .con-ficha .foto, .con-ficha .m-avisos { display: none; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   .zona-mapa { order: -1; flex: 1 1 50%; }
   .panel { flex: 0 1 auto; max-height: 52dvh; border: 0; border-top: 1px solid var(--linea); padding: 10px 14px; }
@@ -285,3 +285,5 @@ body:not(.con-ruta) #e-volver { display: none; }
 .sin-dias .fin-dia { display: none; }
 #etapas { margin-top: 10px; background: #fffaea; border-color: #ecd9a0; }
 #etapas summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
+.guiando .no-guia { display: none; }
+.cama span { width: 24px; height: 24px; background: #20262e; }

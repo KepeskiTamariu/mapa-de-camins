@@ -161,8 +161,8 @@
       dibujarViaje();
     }
     // ---------- Iconos del viaje ----------
-    // Agua y nombres empiezan escondidos: de un viaje largo salen cientos y taparían las etapas. Se recuerda en el aparato.
-    const capaIconos = L.layerGroup(), ICONOS = { agua: false, nombres: false, dias: true };
+    // Agua y nombres empiezan escondidos: de un viaje largo salen cientos y taparían las etapas. Se recuerda en el aparato; lo de dónde dormir vale igual para las rutas y las etapas.
+    const capaIconos = L.layerGroup(), ICONOS = { agua: false, nombres: false, dias: true, camas: false };
     let vez = 0;
     const casillas = () => Object.keys(ICONOS).filter(k => $('ver-' + k).checked);
     function iconosViaje(si) {
@@ -170,15 +170,16 @@
       vez++;
       capaIconos.clearLayers();
       decirIconos('');
-      if (!si) { iconosPropios = null; capaIconos.remove(); cuerpo.remove('con-viaje'); return iconosElegidos(); }
+      if (!si) { iconosPropios = null; dormirEn.mostrarCamas([]); capaIconos.remove(); cuerpo.remove('con-viaje'); return iconosElegidos(); }
       cuerpo.remove('sin-agua', 'sin-nombres', 'sin-dias');
-      for (const k in ICONOS) { let v = null; try { v = localStorage.getItem('viaje-' + k); } catch { /* lo de siempre */ } $('ver-' + k).checked = v ? v === '1' : ICONOS[k]; }
+      for (const k in ICONOS) { let v = null; try { v = k === 'camas' ? localStorage.getItem('con-camas') : localStorage.getItem('viaje-' + k); } catch { /* lo de siempre */ } $('ver-' + k).checked = v ? v === '1' : ICONOS[k]; }
       capaIconos.addTo(mapa);
-      iconosPropios = () => { for (const k in ICONOS) try { localStorage.setItem('viaje-' + k, $('ver-' + k).checked ? '1' : '0'); } catch { /* vale para esta vez */ } dibujarViaje(); };
+      iconosPropios = () => { for (const k in ICONOS) try { const si = $('ver-' + k).checked ? '1' : '0'; if (k !== 'camas') localStorage.setItem('viaje-' + k, si); else if (si === '1') localStorage.setItem('con-camas', si); else localStorage.removeItem('con-camas'); } catch { /* vale para esta vez */ } dibujarViaje(); };
     }
     const decirIconos = t => { $('aviso-viaje').textContent = t; $('aviso-viaje').hidden = !t; };
     async function pintarIconos() {
       const v = viaje, yo = ++vez, ver = casillas(), agua = ver.includes('agua'), nombres = ver.includes('nombres'), sirve = () => yo === vez && viaje === v && !!iconosPropios;
+      dormirEn.mostrarCamas(ver.includes('camas') ? v.etapas.map(e => e.ruta) : [], v.modo, agua);
       if (!agua && !nombres) { capaIconos.clearLayers(); return decirIconos(''); }
       const etapas = v.etapas.slice(), faltan = etapas.filter(e => agua && !e.ruta.servicios || nombres && !e.ruta.senderos);
       let mal = false;
@@ -189,6 +190,7 @@
         await dormir(0); // para no dejar parado el mapa en los viajes largos
         if (!sirve()) return;
       }
+      if (faltan.length && ver.includes('camas')) dormirEn.mostrarCamas(etapas.map(e => e.ruta), v.modo, agua); // ya se sabe qué refugios no repetir
       decirIconos(mal ? 'No he podido cargar todos los iconos. Desmarca y marca la casilla para volver a probar.' : '');
       // De lejos se taparían unos a otros: se enseñan los que caben, y más al acercar el mapa.
       capaIconos.clearLayers();
@@ -197,7 +199,7 @@
       if (agua) {
         const todos = etapas.flatMap(({ ruta: { servicios: s } }) => s ? [...s.refugios, ...s.agua].map(x => x.punto) : []);
         for (const p of [3, 4, 0, 5, 1, 2].flatMap(c => todos.filter(q => q[0] === c))) if (cabe([p[1], p[2]], 28, 28))
-          L.marker([p[1], p[2]], { title: Servicios.nombre(p), alt: Servicios.nombre(p), zIndexOffset: -1000, icon: fuentes.icono(p) }).bindPopup(() => fuentes.ficha(p), { maxWidth: 260 }).addTo(capaIconos);
+          L.marker([p[1], p[2]], { title: Servicios.nombre(p), alt: Servicios.nombre(p), zIndexOffset: -1000, icon: fuentes.icono(p) }).bindPopup(() => fuentes.ficha(p), { maxWidth: 250, autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [60, 12] }).addTo(capaIconos);
       }
     }
     mapa.on('zoomend', () => { if (iconosPropios && viaje) pintarIconos(); });
@@ -208,14 +210,14 @@
       const v = viaje;
       capaViaje.clearLayers();
       if (!v || !cuerpo.contains('viaje')) return;
-      const pin = (p, texto, clase, abre) => L.marker(p, { keyboard: false, title: texto, icon: L.divIcon({ className: 'pin ' + clase, html: `<span><b>${texto}</b></span>`, iconSize: [36, 44], iconAnchor: [18, 43], popupAnchor: [0, -38] }) }).bindPopup(abre, { maxWidth: 260 }).addTo(capaViaje);
+      const pin = (p, texto, clase, abre) => L.marker(p, { keyboard: false, title: texto, icon: L.divIcon({ className: 'pin ' + clase, html: `<span><b>${texto}</b></span>`, iconSize: [36, 44], iconAnchor: [18, 43], popupAnchor: [0, -38] }) }).bindPopup(abre, { maxWidth: 250, autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [60, 12] }).addTo(capaViaje);
       const ficha = i => () => {
         const e = v.etapas[i], b = crear('button', { type: 'button', textContent: 'Ver etapa' });
         b.addEventListener('click', () => verEtapa(i));
         return crear('div', {}, crear('strong', { textContent: `Día ${i + 1}: ${camino(e)}` }), crear('p', { textContent: `${Ruta.tiempoTexto(e.ruta.segundos)} · ${dist(e.ruta.distancia)}` }), crear('div', { className: 'pt-usar' }, b));
       };
       v.etapas.forEach((e, i) => L.polyline(e.ruta.coords, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(capaViaje));
-      v.etapas.forEach((e, i) => L.polyline(e.ruta.coords, { color: COLORES[i % 2], weight: 5 }).bindPopup(ficha(i)).addTo(capaViaje));
+      v.etapas.forEach((e, i) => L.polyline(e.ruta.coords, { color: COLORES[i % 2], weight: 5 }).bindPopup(ficha(i), { maxWidth: 250, autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [60, 12] }).addTo(capaViaje));
       cuerpo.toggle('con-viaje', !!v.etapas.length);
       if ($('ver-dias').checked) v.etapas.forEach((e, i) => { if (e.fin) pin([e.fin[0], e.fin[1]], i + 1, 'pin-noche', () => crear('div', { className: 'pt-ficha' }, crear('strong', { textContent: `Noche ${i + 1}: ${e.fin[2]}` }), dormirEn.camas(e.fin))); });
       pin(v.origen, 'A', '', () => crear('strong', { textContent: 'Salida y llegada' }));

@@ -404,6 +404,7 @@
     fuentes.pintar();
     senales.pintar();
     dormirEn.pintar();
+    pintarCamas();
     pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
@@ -954,17 +955,27 @@
   $('iconos').addEventListener('click', () => menuIconos($('menu-iconos').hidden));
   mapa.on('popupopen', () => menuIconos(false));
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('menu-iconos').hidden) menuIconos(false); else ampliar(false); });
+  const pintarCamas = () => { if (!iconosPropios) dormirEn.mostrarCamas($('ver-camas').checked && dibujada ? [dibujada] : [], modo, $('ver-agua').checked); };
   function iconosElegidos() {
     for (const cual of ['agua', 'nombres', 'dias']) {
       let oculto = false;
       try { oculto = !!localStorage.getItem('sin-' + cual); } catch { /* se ven */ }
       verIcono(cual, !oculto);
     }
+    // Los alojamientos, al revés: solo salen si se piden.
+    $('ver-camas').checked = false;
+    try { $('ver-camas').checked = !!localStorage.getItem('con-camas'); } catch { /* escondidos */ }
   }
   iconosElegidos();
   for (const cual of ['agua', 'nombres', 'dias']) {
     $('ver-' + cual).addEventListener('change', e => { if (iconosPropios) return iconosPropios(); verIcono(cual, e.target.checked); if (cual === 'agua' && !e.target.checked) fuentes.mostrar(false); });
   }
+  $('ver-agua').addEventListener('change', () => { if (!iconosPropios) pintarCamas(); });
+  $('ver-camas').addEventListener('change', e => {
+    if (iconosPropios) return iconosPropios();
+    try { e.target.checked ? localStorage.setItem('con-camas', '1') : localStorage.removeItem('con-camas'); } catch { /* vale para esta vez */ }
+    pintarCamas();
+  });
   $('fuentes').addEventListener('change', e => { if (e.target.checked && !iconosPropios) verIcono('agua', true); });
   for (const v of ['carretera', 'confianza', 'agua', 'desnivel']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {

@@ -307,6 +307,27 @@ const Viaje = (Ruta => {
     });
   }
 
+  // Alojamientos a menos de tantos metros de alguna de las rutas, de más cerca a más lejos: [{ cama, metros }].
+  const JUNTO = { pie: 1000, bici: 2000 };
+  function camasCerca(camas, coords, modo) {
+    const radio = JUNTO[modo], ky = 111195, g = radio / ky, out = [];
+    let s = 90, n = -90, o = 180, e = -180;
+    for (const [a, b] of coords) { s = Math.min(s, a); n = Math.max(n, a); o = Math.min(o, b); e = Math.max(e, b); }
+    for (const cama of camas) {
+      const [, , a, b] = cama;
+      if (a < s - g || a > n + g || b < o - g * 1.4 || b > e + g * 1.4) continue;
+      const kx = ky * Math.cos(a * Math.PI / 180);
+      let metros = Infinity;
+      for (let i = 1; i < coords.length; i++) {
+        const p = coords[i - 1], q = coords[i], ax = (p[1] - b) * kx, ay = (p[0] - a) * ky, dx = (q[1] - p[1]) * kx, dy = (q[0] - p[0]) * ky, l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        metros = Math.min(metros, Math.hypot(ax + t * dx, ay + t * dy));
+      }
+      if (metros <= radio) out.push({ cama, metros });
+    }
+    return out.sort((x, y) => x.metros - y.metros);
+  }
+
   // ---------- Fechas y textos ----------
   const dia = (fecha, n) => { const f = new Date(fecha + 'T12:00'); f.setDate(f.getDate() + n); return [f.getFullYear(), f.getMonth() + 1, f.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
   const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000) + 1;
@@ -317,6 +338,6 @@ const Viaje = (Ruta => {
     return { distancia: s(e => e.ruta.distancia), segundos: s(e => e.ruta.segundos), subida: s(e => e.ruta.subida), carretera: s(e => e.ruta.carretera), sinCama: etapas.filter((e, i) => e.fin && !e.fin[4]).length };
   }
 
-  return { CLASES, MAX_DIAS, AVANCE, mide, meta, encaja, repartir, calcular, rehacer, otroFinal, rodeo, diasPara, partir, dia, diasEntre, cuantosDias, totales };
+  return { CLASES, MAX_DIAS, AVANCE, mide, meta, encaja, repartir, calcular, rehacer, otroFinal, rodeo, diasPara, partir, JUNTO, camasCerca, dia, diasEntre, cuantosDias, totales };
 })(typeof module !== 'undefined' ? require('./ruta.js') : Ruta);
 if (typeof module !== 'undefined') module.exports = Viaje;
