@@ -30,13 +30,13 @@ function Fuentes({ mapa, actual, usos, alCargar }) {
   }
   async function mostrar(si) {
     visibles = si;
-    $('fuentes').setAttribute('aria-pressed', String(si));
+    $('fuentes').checked = si;
     aviso(si && !datos ? 'Cargando las fuentes…' : '');
     if (!si) return pintarMapa();
     try { await cargar(); pintarMapa(); }
     catch { if (visibles) { await mostrar(false); aviso('No he podido cargar las fuentes. Vuelve a probar.'); setTimeout(() => { if (!visibles) aviso(''); }, 5000); } }
   }
-  $('fuentes').addEventListener('click', () => mostrar(!visibles));
+  $('fuentes').addEventListener('change', () => mostrar($('fuentes').checked));
   mapa.on('moveend', () => { if (visibles && !apartado) pintarMapa(); });
 
   // ---------- Un punto ----------
@@ -88,7 +88,7 @@ function Fuentes({ mapa, actual, usos, alCargar }) {
   }
 
   return {
-    pintar, deRuta, icono, ficha,
+    pintar, deRuta, icono, ficha, mostrar,
     avisos: () => { const r = actual(); return r && r.servicios && r.servicios.seco.total && r.distancia >= 5000 ? ['No consta agua potable en toda la ruta. Llévala de casa.'] : []; },
     olvidar() { ruta = null; pintarMapa(); },
     ocultar(si) { apartado = si; if (si) { capa.remove(); aviso(''); } else { capa.addTo(mapa); pintarMapa(); } }

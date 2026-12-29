@@ -9,7 +9,7 @@
 
   const mapa = L.map('mapa', { zoomControl: false, maxBounds: CATALUNYA.pad(0.15), minZoom: 7 }).setView([41.955, 2.31], 11);
   L.control.zoom({ position: 'topright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
-  L.control.scale({ imperial: false, position: 'bottomright' }).addTo(mapa);
+  L.control.scale({ imperial: false, position: 'topleft' }).addTo(mapa);
   mapa.attributionControl.setPrefix(false);
   const fondo = capaIcgc => L.tileLayer(`https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wmts/${capaIcgc}/MON3857NW/{z}/{x}/{y}.png`, {
     maxZoom: 19, attribution: (capaIcgc === 'orto' ? 'Foto' : 'Mapa') + ' © <a href="https://www.icgc.cat">ICGC</a> (CC BY) · Caminos © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rutas: BRouter'
@@ -143,7 +143,7 @@
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); if (senales) senales.olvidar(); foco = null; $('resultado').hidden = true; }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); if (senales) senales.olvidar(); foco = null; $('resultado').hidden = true; ampliar(false); document.body.classList.remove('con-ruta'); }
 
   function pedir() {
     abierta = null;
@@ -408,12 +408,39 @@
     $('sin-baja').hidden = baja > 0;
     $('mas-media').hidden = !media;
     $('resultado').hidden = false;
+    document.body.classList.add('con-ruta');
     if (guia) guia.pintar();
     if (encuadrar && !(guia && guia.activa())) {
       encuadrar = false;
-      const movil = matchMedia('(max-width: 759px)').matches;
-      mapa.fitBounds(puestos().reduce((c, p) => c.extend(p.m.getLatLng()), L.latLngBounds(circular ? rutas.flatMap(x => x.ruta.coords) : ruta.coords)), { padding: movil ? [30, 45] : [60, 60] });
+      encuadre(circular ? rutas.flatMap(x => x.ruta.coords) : ruta.coords);
     }
+  }
+  const limitesDe = coords => puestos().reduce((c, p) => c.extend(p.m.getLatLng()), L.latLngBounds(coords));
+  function encuadre(coords) {
+    const movil = matchMedia('(max-width: 759px)').matches;
+    mapa.fitBounds(limitesDe(coords), { padding: movil ? [30, 45] : [60, 60] });
+  }
+
+  // ---------- Mapa completo e iconos ----------
+  let altura = 0; // por dónde iba la lista de resultados, para volver al mismo sitio
+  function ampliar(si) {
+    const clases = document.body.classList, panel = document.querySelector('.panel');
+    if (clases.contains('mapa-completo') === si) return;
+    // Si se veía la ruta entera, se vuelve a encajar en el nuevo tamaño; si se había acercado el mapa, se respeta.
+    const entera = dibujada && mapa.getBounds().contains(L.latLngBounds(dibujada.coords));
+    if (si) altura = panel.scrollTop;
+    clases.toggle('mapa-completo', si);
+    $('ampliar').textContent = si ? 'Ver resultados' : 'Ampliar mapa';
+    if (!si) panel.scrollTop = altura;
+    mapa.invalidateSize({ animate: false });
+    if (entera) encuadre(dibujada.coords);
+  }
+  function menuIconos(si) { $('menu-iconos').hidden = !si; $('iconos').setAttribute('aria-expanded', String(si)); }
+  // Esconder un tipo de icono solo cambia lo que se dibuja: las listas y los avisos siguen igual. Se recuerda en el aparato.
+  function verIcono(cual, si) {
+    $('ver-' + cual).checked = si;
+    document.body.classList.toggle('sin-' + cual, !si);
+    try { si ? localStorage.removeItem('sin-' + cual) : localStorage.setItem('sin-' + cual, '1'); } catch { /* sin memoria: vale para esta vez */ }
   }
 
   let capaPunto = L.layerGroup().addTo(mapa);
@@ -915,6 +942,17 @@
   $('buscar-vueltas').addEventListener('click', () => calcularVueltas());
   $('otras-vueltas').addEventListener('click', () => calcularVueltas(true));
   $('foto').addEventListener('click', () => ponerFoto(!foto));
+  $('ampliar').addEventListener('click', () => ampliar(!document.body.classList.contains('mapa-completo')));
+  $('iconos').addEventListener('click', () => menuIconos($('menu-iconos').hidden));
+  mapa.on('popupopen', () => menuIconos(false));
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('menu-iconos').hidden) menuIconos(false); else ampliar(false); });
+  for (const cual of ['agua', 'nombres']) {
+    let oculto = false;
+    try { oculto = !!localStorage.getItem('sin-' + cual); } catch { /* se ven */ }
+    verIcono(cual, !oculto);
+    $('ver-' + cual).addEventListener('change', e => { verIcono(cual, e.target.checked); if (cual === 'agua' && !e.target.checked) fuentes.mostrar(false); });
+  }
+  $('fuentes').addEventListener('change', e => { if (e.target.checked) verIcono('agua', true); });
   for (const v of ['carretera', 'confianza', 'agua', 'desnivel']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
     for (const p of puntos) if (p.m) p.m.remove();

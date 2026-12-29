@@ -8,6 +8,7 @@ Web para planificar rutas a pie y en bici por Cataluña con la mínima carretera
 - Enseña fuentes y refugios en el mapa, dice cuáles quedan en el camino y el tramo más largo sin agua potable que conste (`src/servicios.js`, `src/fuentes.js`). Los datos se rehacen solos una vez al mes a partir de OpenStreetMap (`fuentes/`, `.github/workflows/fuentes.yml`).
 - Entre caminos parecidos prefiere los señalizados (GR, PR, vías verdes...), sin darles ventaja cuando van por carretera, y dice por cuál va cada tramo (`src/senderos.js`, `src/senales.js`). Los datos se rehacen solos una vez al mes a partir de OpenStreetMap (`senderos/`, `.github/workflows/senderos.yml`).
 - Se pueden guardar rutas con nombre, enviarlas con un enlace y descargarlas en GPX (`src/enlace.js`). El recorrido va en el propio enlace, detrás de "#": no se guarda en ningún servidor.
+- Con una ruta hecha, el mapa se puede ampliar a toda la pantalla, y desde "Iconos" se elige qué se dibuja encima: agua y refugios, nombres de senderos y paradas.
 - Las rutas son orientativas: compruébalas antes de salir.
 - `node construir.js` genera `index.html` a partir de `src/`. Pruebas: `node --test test/ruta.test.js`.
 

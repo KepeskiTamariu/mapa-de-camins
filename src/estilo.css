@@ -78,7 +78,16 @@ button:disabled { opacity: .5; cursor: wait; }
 .mandos .m-avisos { flex: 0 0 100%; display: grid; gap: 6px; justify-items: start; pointer-events: none; }
 .foto[aria-pressed=true] { background: var(--tinta); color: #fff; }
 .foto { box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
-.guiando #paradas, .guiando #fuentes { display: none; }
+.foto[aria-expanded=true] { background: var(--tinta); color: #fff; }
+body:not(.con-ruta) #ampliar, .guiando #ampliar, .guiando .solo-plan, body:not(.con-ruta):not(.guiando) .solo-ruta { display: none; }
+.zona-mapa { container-type: size; }
+.menu-iconos { flex: 0 1 290px; max-height: max(100px, calc(100cqh - 150px)); overflow-y: auto; margin-right: calc(100% - 290px); padding: 4px 12px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; }
+.menu-iconos label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.menu-iconos input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--azul); }
+.sin-agua .sv, .sin-nombres .rotulo { display: none; }
+body.mapa-completo { grid-template-columns: 1fr; }
+.mapa-completo .panel { display: none; }
+.mapa-completo #ampliar { background: var(--azul); color: #fff; }
 .donde { width: 44px; padding: 0; display: grid; place-items: center; border: 0; box-shadow: 0 1px 5px #0005; }
 .donde svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .donde .lleno { fill: currentColor; stroke: none; }

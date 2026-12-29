@@ -36,15 +36,14 @@ function Paradas({ mapa, puntoDe, poner, salida, actual, alCargar }) {
   function aviso(t) { $('aviso-paradas').textContent = t; $('aviso-paradas').hidden = !t; }
   async function mostrar(si) {
     visibles = si;
-    $('paradas').setAttribute('aria-pressed', String(si));
-    $('paradas').textContent = si ? 'Ocultar paradas' : 'Ver paradas';
+    $('paradas').checked = si;
     if (!si) { capa.remove(); return aviso(''); }
     capa.addTo(mapa);
     aviso(datos ? '' : 'Cargando las paradas…');
     try { await cargar(); pintarMapa(); }
     catch { if (visibles) { await mostrar(false); aviso('No he podido cargar las paradas. Vuelve a probar.'); setTimeout(() => { if (!visibles) aviso(''); }, 5000); } }
   }
-  $('paradas').addEventListener('click', () => mostrar(!visibles));
+  $('paradas').addEventListener('change', () => mostrar($('paradas').checked));
   mapa.on('moveend', pintarMapa);
   // En el móvil la ficha necesita el sitio de los botones del mapa.
   mapa.on('popupopen', () => document.body.classList.add('con-ficha')).on('popupclose', () => document.body.classList.remove('con-ficha'));
