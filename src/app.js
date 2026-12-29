@@ -143,7 +143,7 @@
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); if (senales) senales.olvidar(); foco = null; $('resultado').hidden = true; ampliar(false); document.body.classList.remove('con-ruta'); }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); if (senales) senales.olvidar(); if (dormirEn) dormirEn.olvidar(); foco = null; $('resultado').hidden = true; ampliar(false); document.body.classList.remove('con-ruta'); }
 
   function pedir() {
     abierta = null;
@@ -329,7 +329,9 @@
     const dist = Ruta.distanciaTexto, avisos = [];
     const [baja, media, alta] = ruta.confianza;
     const l = luz(ruta), c = ruta.cruces, z = ruta.zonas;
-    if (l && l.tipo === 'noche') avisos.push(`Posible llegada de noche: hacia las ${hora(l.llegada)}, y el sol se pone a las ${hora(l.pone)}. Irías a oscuras unos ${dist(ruta.distancia * l.parte)}.`);
+    // En una ruta de varios días no tiene sentido decir que se llega de noche el primero.
+    const varios = ruta.segundos > 12 * 3600 && dormirEn.etapas(ruta);
+    if (l && l.tipo === 'noche' && !varios) avisos.push(`Posible llegada de noche: hacia las ${hora(l.llegada)}, y el sol se pone a las ${hora(l.pone)}. Irías a oscuras unos ${dist(ruta.distancia * l.parte)}.`);
     if (c && c.rapidas.length) avisos.push(c.rapidas.length === 1 ? `Posible cruce de una carretera rápida${c.rapidas[0].nombre ? ' (' + c.rapidas[0].nombre + ')' : ''}.` : `Posibles cruces de carreteras rápidas: ${c.rapidas.length}.`);
     if (c && c.agua.length) avisos.push(`${c.agua.length === 1 ? 'Un posible cruce' : c.agua.length + ' posibles cruces'} de riera sin puente. No cruces si baja agua con fuerza.`);
     if (ruta.metros.trafico > 0) avisos.push(`Hay ${dist(ruta.metros.trafico)} por carretera con posible tráfico.`);
@@ -341,7 +343,7 @@
     if (l && l.tipo === 'justo') avisos.push(`Vas justo de luz: llegarías hacia las ${hora(l.llegada)} y el sol se pone a las ${hora(l.pone)}.`);
     if (z && z.some(x => x.q <= 100)) avisos.push(`Hay ${dist(z.filter(x => x.q <= 100).reduce((a, x) => a + x.metros, 0))} en zona inundable.`);
     if (ruta.analizada && (!c || !z)) avisos.push('No he podido comprobar todos los cruces de agua y carreteras, o las zonas inundables.');
-    $('t-llegada').textContent = l ? `Llegarías hacia las ${hora(l.llegada)}, sin contar pausas.` : '';
+    $('t-llegada').textContent = varios ? `Son ${Ruta.tiempoTexto(ruta.segundos)} de camino sin pausas: demasiado para un solo día.` : l ? `Llegarías hacia las ${hora(l.llegada)}, sin contar pausas.` : '';
     for (const p of puestos()) {
       const m = lejania(ruta, p.m.getLatLng()).metros;
       if (m > 500) avisos.unshift(`La ruta no llega hasta ${nombreDe(p)}: se queda a ${dist(m)}. No hay más camino en el mapa por el que se pueda pasar.`);
@@ -376,7 +378,7 @@
     if (conFoco) { const e = $('opciones').querySelector(`[data-clase="${conFoco}"]`); if (e) e.focus(); }
 
     let nota = '';
-    if (abierta) nota = abierta.cambiada ? `El mapa ha cambiado desde que se creó esta ruta (medía ${dist(abierta.envio.metros)}): puede no ser exactamente la misma.` : abierta.origen === 'enlace' ? 'Ruta recibida por enlace.' : 'Ruta guardada en este aparato.';
+    if (abierta) nota = abierta.cambiada ? `El mapa ha cambiado desde que se creó esta ruta (medía ${dist(abierta.envio.metros)}): puede no ser exactamente la misma.` : abierta.origen === 'etapa' ? 'Una etapa de tu viaje. Aquí puedes guardarla con su mapa, seguirla o descargarla.' : abierta.origen === 'enlace' ? 'Ruta recibida por enlace.' : 'Ruta guardada en este aparato.';
     else if (circular) {
       const hay = new Set(rutas.map(x => Vuelta.dificultad(x.ruta, modo).nivel)), faltas = Vuelta.NOMBRES.filter((_, i) => !hay.has(i)).map(x => x.toLowerCase());
       if (!sel.exactas) nota = `${calculando || faltan ? 'De momento no hay' : 'No he encontrado'} ninguna que se ajuste bien a ${medidaTexto()}. Estas son las más cercanas.`;
@@ -401,6 +403,7 @@
     paradas.pintar();
     fuentes.pintar();
     senales.pintar();
+    dormirEn.pintar();
     pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
@@ -445,7 +448,7 @@
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let posicion = null, guia = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let posicion = null, guia = null, dormirEn = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -637,12 +640,14 @@
     }
     if (ruta.servicios) for (const x of [...ruta.servicios.agua, ...ruta.servicios.refugios]) marcas.push({ p: [x.punto[1], x.punto[2]], nombre: `${Servicios.nombre(x.punto)} (${Servicios.CLASES[x.punto[0]].detalle.split('.')[0].toLowerCase()})` });
     const nombre = titulo('Mapa de camins'), archivo = (nombre.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'ruta') + '.gpx';
-    const contenido = new File([Ruta.gpx(ruta, nombre, marcas, modo)], archivo, { type: 'application/gpx+xml' });
+    return entregar(new File([Ruta.gpx(ruta, nombre, marcas, modo)], archivo, { type: 'application/gpx+xml' }));
+  }
+  async function entregar(contenido) {
     // En el iPhone el archivo se ofrece directamente a las demás aplicaciones, o para guardarlo en Archivos.
     if (esIphone && navigator.canShare && navigator.canShare({ files: [contenido] }))
       try { return await navigator.share({ files: [contenido] }); } catch (e) { if (e.name === 'AbortError') return; }
     const url = URL.createObjectURL(contenido);
-    const e = Object.assign(document.createElement('a'), { href: url, download: archivo });
+    const e = Object.assign(document.createElement('a'), { href: url, download: contenido.name });
     document.body.append(e); e.click(); e.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
@@ -946,7 +951,7 @@
   $('iconos').addEventListener('click', () => menuIconos($('menu-iconos').hidden));
   mapa.on('popupopen', () => menuIconos(false));
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('menu-iconos').hidden) menuIconos(false); else ampliar(false); });
-  for (const cual of ['agua', 'nombres']) {
+  for (const cual of ['agua', 'nombres', 'dias']) {
     let oculto = false;
     try { oculto = !!localStorage.getItem('sin-' + cual); } catch { /* se ven */ }
     verIcono(cual, !oculto);
@@ -1006,6 +1011,11 @@
     },
     alCargar() { if (dibujada) pintar(); }
   });
+  dormirEn = Dormir({
+    mapa, actual: () => dibujada, modo: () => modo, situar: sitiosDe,
+    tiempo: r => { const p = perfilDe(r); return p ? d => Perfil.en(p, d).tiempo : d => r.segundos * d / r.distancia; },
+    alCargar() { if (dibujada) pintar(); }
+  });
   guia = Guia({
     ver: verGuardada, repintar() { if (dibujada && !guia.activa()) pintar(); }, hayEnlace: () => { const e = Enlace.leer(location.hash); return !!e && !e.error; },
     mapa, fuentes, senales, colores: COLOR, pin: pinDe,
@@ -1025,7 +1035,7 @@
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
-      posicion.ocultar(si); paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si);
+      posicion.ocultar(si); paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si); dormirEn.ocultar(si);
       $('aviso-mapa').hidden = true;
       if (!si && pendiente) { const x = pendiente; pendiente = null; setTimeout(() => abrir(x)); }
     }

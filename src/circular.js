@@ -1,7 +1,7 @@
 // ---------- Pantalla de rutas circulares ----------
   // construir.js mete este trozo dentro de app.js: por eso usa sus variables y envuelve sus funciones.
   {
-    const cuerpo = document.body.classList, PANTALLAS = ['inicio', 'simple', 'todo'];
+    const cuerpo = document.body.classList, PANTALLAS = ['inicio', 'simple', 'todo', 'viaje'];
     let alElegir = false, situando = false, olvidada = false; // buscar en cuanto haya salida; esperando la posición
     const crear = (tipo, datos, ...hijos) => { const e = Object.assign(document.createElement(tipo), datos); e.append(...hijos); return e; };
     const salida = () => puntos[0], escrito = () => (salida().texto || '').trim();
@@ -25,10 +25,8 @@
       $(sencillo ? 't-llegada' : 'ayuda').before(document.querySelector('.salida'));
     }
 
-    function marcarEntrada() {
+    let marcarEntrada = () => {
       const h = $('e-horas'), texto = Ruta.tiempoTexto(cuanto.tiempo * 3600);
-      h.value = cuanto.tiempo;
-      h.style.setProperty('--lleno', `calc(17px + (100% - 34px) * ${(cuanto.tiempo - 1) / 7})`);
       h.setAttribute('aria-valuetext', texto);
       $('e-t-horas').textContent = texto;
       $('e-sencilla').hidden = !circular || !cuerpo.contains('todo');
@@ -36,14 +34,17 @@
       $('e-aqui').setAttribute('aria-pressed', String(listo() && salida().texto === Posicion.NOMBRE));
       if (cuerpo.contains('inicio') && $('texto-A')) $('texto-A').placeholder = 'O escribe un pueblo o lugar';
       const sitio = !anonimo(salida().texto) ? 'desde ' + salida().texto : salida().texto === Posicion.NOMBRE ? 'desde donde estás' : 'desde el punto del mapa';
-      $('e-resumen').textContent = `${medida === 'tiempo' ? Ruta.tiempoTexto(cuanto.tiempo * 3600) : cuanto.km[modo] + ' km'} ${modo === 'bici' ? 'en bici' : 'a pie'} ${sitio}`;
-    }
+      if (cuerpo.contains('viaje')) $('e-resumen').textContent = `${Viaje.cuantosDias(viaje.dias)} ${viaje.modo === 'bici' ? 'en bici' : 'a pie'} ${viaje.texto ? 'desde ' + viaje.texto : 'desde tu salida'}, hasta ${alDia(viaje.limite)} al día`;
+      else $('e-resumen').textContent = `${medida === 'tiempo' ? Ruta.tiempoTexto(cuanto.tiempo * 3600) : cuanto.km[modo] + ' km'} ${modo === 'bici' ? 'en bici' : 'a pie'} ${sitio}`;
+    };
 
     function pantalla(cual) {
       const antes = PANTALLAS.find(p => cuerpo.contains(p));
       alElegir = false;
       if (cual === 'todo' && situando) { situando = false; olvidada = true; }
-      cuerpo.remove(...PANTALLAS, 'tocando');
+      // En el viaje la salida la dibuja su propia capa, para que no se mueva sin querer.
+      if (cual !== 'viaje' && antes === 'viaje') { if (viaje && viaje.calculando) { viaje.control.abort(); viaje.calculando = false; } if (salida().m) salida().m.addTo(mapa); }
+      cuerpo.remove(...PANTALLAS, 'tocando', 'etapa');
       cuerpo.add(cual);
       if (cual === 'inicio') {
         ampliar(false);
@@ -51,6 +52,7 @@
         if (medida !== 'tiempo') $('por-tiempo').click();
         avisar('');
       } else $('anadir').before($('puntos'));
+      if (cual === 'viaje') { if (salida().m) salida().m.remove(); capaViaje.addTo(mapa); } else capaViaje.remove();
       ordenar(cual !== 'todo');
       if (cual !== antes) document.querySelector('.panel').scrollTop = 0;
       pintarPuntos();
@@ -58,6 +60,7 @@
     }
 
     function lanzar() {
+      if (pasos.dias) return void lanzarViaje();
       pantalla('simple');
       mapa.setView(salida().m.getLatLng(), 13, { animate: false });
       calcularVueltas();
@@ -89,7 +92,7 @@
 
     // Se añade lo de esta pantalla a lo que ya hace cada función.
     const envolver = (base, despues) => function (...x) { const r = base.apply(this, x); despues(...x); return r; };
-    pintarPuntos = envolver(pintarPuntos, marcarEntrada);
+    pintarPuntos = envolver(pintarPuntos, () => marcarEntrada());
     colocar = envolver(colocar, p => { p.cambiado = false; });
     pedir = envolver(pedir, () => { cuerpo.add('sin-buscar'); marcarEntrada(); });
     calcularVueltas = envolver(calcularVueltas, () => cuerpo.remove('sin-buscar'));
@@ -103,6 +106,7 @@
       if (id === 'A') situando = false;
       ponerBase(id, lat, lon, nombre);
       if (id !== 'A' || !listo()) return;
+      if (cuerpo.contains('viaje')) pantalla('inicio');
       if (!cuerpo.contains('inicio')) return;
       if (cuerpo.contains('tocando')) tocar(false);
       avisar('');
@@ -124,7 +128,6 @@
     $('e-sencilla').addEventListener('click', () => pantalla('inicio'));
     $('e-todo').addEventListener('click', () => pantalla('todo'));
     $('e-mas').addEventListener('click', () => pantalla('todo'));
-    $('e-horas').addEventListener('input', () => { cuanto.tiempo = +$('e-horas').value; textoCuanto(); if (hechas.length || calculando) pedir(); marcarEntrada(); });
     // Se abre al pulsar "Ruta circular"; al cerrarla se vuelve a ir de A a B, con los puntos que hubiera.
     $('tipo-vuelta').addEventListener('click', () => { pantalla('inicio'); $('e-titulo').focus({ preventScroll: true }); });
     for (const id of ['e-cerrar', 'e-cerrar-2']) $(id).addEventListener('click', () => { pantalla('todo'); $('tipo-ida').click(); $('tipo-vuelta').focus({ preventScroll: true }); });
@@ -135,6 +138,8 @@
       if (mal && !/Sigo intentándolo/.test(a.textContent)) situando = alElegir = false;
       if (!a.hidden) avisar(a.textContent, mal);
     }).observe($('aviso-posicion'), { childList: true, attributes: true });
+
+    /*VIAJES*/
 
     cuerpo.add('todo');
     marcarEntrada();

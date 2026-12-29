@@ -819,7 +819,7 @@ h2 { font-size: 16px; margin: 16px 0 4px; }
 .revisar small { display: block; color: var(--suave); font-size: 14px; }
 summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 summary::before { content: "›"; width: 18px; font-size: 20px; }
-details[open] summary::before { transform: rotate(90deg); }
+details[open] > summary::before { transform: rotate(90deg); }
 .leaflet-popup-content { font: 15px/1.4 system-ui, sans-serif; }
 .leaflet-popup-content p { margin: 4px 0 0; }
 ul.guardadas { list-style: none; margin: 0; padding: 0; }
@@ -919,6 +919,50 @@ body:not(.con-ruta) #e-volver { display: none; }
   .inicio.tocando .panel { display: none; }
 }
 .tocando #ampliar { display: none; }
+
+/* Viajes de varios días. */
+.e-marcas { position: relative; height: 22px; padding: 0; }
+.e-marcas span { position: absolute; left: calc(17px + (100% - 34px) * var(--i) / 33); }
+.e-marcas span:first-child { justify-content: flex-start; margin-left: -12px; }
+.e-marcas span:last-child { justify-content: flex-end; margin-left: 14px; }
+.e-dias { margin-top: 12px; }
+.e-dias .modos { margin: 6px 0 0; }
+#e-calendario { margin-top: 0; min-height: 48px; }
+#e-mes { margin-top: 8px; padding: 4px 8px 8px; border: 1px solid var(--linea); border-radius: 8px; }
+#e-mes p { margin: 6px 0; }
+.mes-cabeza { display: flex; align-items: center; justify-content: space-between; }
+.mes-cabeza .icono { font-size: 22px; border: 0; }
+.mes { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; text-align: center; }
+.mes span { color: var(--suave); font-size: 13px; }
+.mes button { min-width: 0; min-height: 42px; padding: 0; border: 0; border-radius: 0; font-variant-numeric: tabular-nums; }
+.mes button:disabled { opacity: .35; cursor: default; }
+.mes .medio[aria-pressed=true] { background: #dbe8fb; color: var(--tinta); }
+.mes .punta[aria-pressed=true] { background: var(--azul); color: #fff; font-weight: 700; border-radius: 8px; }
+.viaje-caja, .barra-etapa { display: none; }
+.viaje .viaje-caja { display: block; }
+.viaje .panel > :not(#sin-red, #resumen, #viaje, #instalar[open]) { display: none; }
+.viaje .resumen { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.viaje .solo-ruta { display: none; }
+.todo.etapa .barra-etapa { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 14px; font-weight: 650; }
+.barra-etapa > button { flex: none; color: var(--azul); font-weight: 650; }
+.etapa .panel > :is(.cabeza, #guardadas, .modos, #puntos, #anadir, .acciones, #ayuda, #instalar:not([open])), .etapa #otras-opciones { display: none; }
+.v-etapas { list-style: none; margin: 8px 0; padding: 0; }
+.v-etapas li { padding: 12px 0; border-top: 1px solid var(--linea); }
+.v-etapas strong { display: block; overflow-wrap: anywhere; }
+.v-etapas small { display: block; color: var(--suave); font-size: 14px; }
+.v-etapas p { margin: 4px 0; }
+.v-etapas summary { min-height: 40px; font-size: 15px; font-weight: 500; }
+.v-linea { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v-num { font-size: 14px; color: var(--suave); }
+.v-num::before { content: ""; display: inline-block; width: 18px; height: 5px; margin-right: 7px; border-radius: 3px; vertical-align: middle; background: var(--color); }
+.camas { list-style: none; margin: 0; padding: 0 0 4px 18px; font-size: 15px; }
+.v-etapas .camas li, .camas li { padding: 6px 0; border: 0; }
+.camas a { display: inline-block; padding: 4px 6px; font-weight: 650; }
+.pin-noche span { background: #a14a00; }
+.rotulo-dia span { position: absolute; transform: translate(-50%, -34px); white-space: nowrap; padding: 2px 8px; border-radius: 10px; background: #ffd95c; color: #20262e; font: 650 12px/1.5 system-ui, sans-serif; box-shadow: 0 1px 3px #0006; }
+.sin-dias .fin-dia { display: none; }
+#etapas { margin-top: 10px; background: #fffaea; border-color: #ecd9a0; }
+#etapas summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -929,8 +973,15 @@ body:not(.con-ruta) #e-volver { display: none; }
   <div class="e-cabeza"><h2 id="e-titulo" tabindex="-1">Ruta circular</h2><button id="e-cerrar" type="button">Cerrar</button></div>
   <p class="e-lema">Sales y vuelves al mismo sitio, con la mínima carretera posible.</p>
   <div class="e-tiempo"><label for="e-horas">¿Cuánto tiempo tienes?</label><output id="e-t-horas" for="e-horas"></output></div>
-  <input id="e-horas" class="e-linea" type="range" min="1" max="8" step="0.5" value="3">
-  <div class="e-marcas" aria-hidden="true"><span>1 h</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8 h</span></div>
+  <input id="e-horas" class="e-linea" type="range" min="0" max="33" step="1" value="4">
+  <div class="e-marcas" aria-hidden="true"><span style="--i:0">1 h</span><span style="--i:6">4 h</span><span style="--i:14">8 h</span><span style="--i:20">1 sem.</span><span style="--i:25">2 sem.</span><span style="--i:33">2 meses</span></div>
+  <div id="e-dias" class="e-dias" hidden>
+    <button id="e-calendario" class="ancho" type="button" aria-expanded="false" aria-controls="e-mes"></button>
+    <div id="e-mes" hidden></div>
+    <div class="e-tiempo"><label for="e-ritmo" id="l-ritmo"></label><output id="e-t-ritmo" for="e-ritmo"></output></div>
+    <input id="e-ritmo" class="e-linea" type="range">
+    <div class="modos" role="group" aria-label="Cómo medir cada día"><button id="r-horas" type="button">Horas al día</button><button id="r-km" type="button">Kilómetros al día</button></div>
+  </div>
   <h3 id="e-t-sitio">¿Desde dónde sales?</h3>
   <div class="e-dos" role="group" aria-labelledby="e-t-sitio">
     <button id="e-aqui" type="button" aria-pressed="false">Donde estoy</button>
@@ -944,10 +995,27 @@ body:not(.con-ruta) #e-volver { display: none; }
   </div>
   <p id="e-aviso" class="e-aviso" role="status"></p>
   <button id="e-buscar" class="principal" type="button">Buscar rutas</button>
+  <button id="e-volver-viaje" class="ancho" type="button" hidden>Volver al viaje preparado</button>
   <button id="e-volver" class="ancho" type="button">Volver a las rutas encontradas</button>
   <button id="e-mas" class="ancho e-suave" type="button">Por kilómetros y más opciones</button>
 </section>
 <section id="resumen" class="resumen" aria-label="Lo que has pedido"><p id="e-resumen"></p><span class="botones"><button id="e-cambiar" type="button">Cambiar</button><button id="e-cerrar-2" type="button">Cerrar</button></span></section>
+  <div id="barra-etapa" class="barra-etapa"><button id="be-volver" type="button">‹ Volver al viaje</button><span id="be-texto"></span><span class="botones"><button id="be-antes" class="icono" type="button" aria-label="Etapa anterior">‹</button><button id="be-luego" class="icono" type="button" aria-label="Etapa siguiente">›</button></span></div>
+<section id="viaje" class="viaje-caja" aria-label="Tu viaje">
+  <p id="v-estado" class="estado" role="status"></p>
+  <button id="v-parar" class="ancho" type="button" hidden>Parar</button>
+  <button id="v-seguir" class="ancho" type="button" hidden>Seguir calculando</button>
+  <p id="v-total"></p>
+  <ul id="v-avisos" class="avisos"></ul>
+  <ol id="v-etapas" class="v-etapas"></ol>
+  <div id="v-acabado" hidden>
+    <button id="v-guardar" class="principal" type="button">Guardar este viaje</button>
+    <p id="v-nota" class="nota" role="status"></p>
+    <button id="v-gpx" class="ancho" type="button">Descargar todas las etapas para el GPS</button>
+  </div>
+  <button id="v-otra" class="ancho" type="button" hidden>Buscar otro viaje distinto</button>
+  <p class="nota">Los alojamientos salen de OpenStreetMap: puede faltar alguno, o estar cerrado o lleno. Llama antes de salir. Los tiempos son sin pausas.</p>
+</section>
   <details id="instalar" class="caja" hidden><summary>Usar las rutas sin cobertura en el iPhone</summary>
     <p>Primero hay que poner esta web en la pantalla de inicio, una sola vez:</p>
     <ol><li>Pulsa Compartir en Safari (el cuadrado con una flecha hacia arriba; puede estar dentro del botón de los tres puntos).</li><li>Baja y elige "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, y busca y guarda allí tus rutas.</li></ol>
@@ -956,6 +1024,8 @@ body:not(.con-ruta) #e-volver { display: none; }
   <details id="guardadas" class="caja"><summary id="t-guardadas">Mis rutas</summary>
     <p id="sin-guardadas" class="nota">Aquí aparecerán las rutas que guardes.</p>
     <ul id="l-guardadas" class="guardadas"></ul>
+    <h2 id="t-viajes" hidden>Viajes de varios días</h2>
+    <ul id="l-viajes" class="guardadas"></ul>
     <form id="f-enlace" class="pegar"><label for="enlace">¿Te han enviado una ruta? Pega aquí el enlace</label>
       <input id="enlace" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Abrir</button>
       <p id="t-enlace" class="nota" role="status"></p></form>
@@ -1006,6 +1076,7 @@ body:not(.con-ruta) #e-volver { display: none; }
     <button id="otras-opciones" class="ancho" type="button" hidden>Buscar otras opciones entre estos puntos</button>
     <button id="otras-vueltas" class="ancho" type="button" hidden>Buscar otras distintas</button>
     <p id="t-llegada" class="nota"></p>
+    <details id="etapas" class="caja" hidden><summary><span id="et-titulo"></span></summary><ol id="et-lista" class="v-etapas"></ol><p class="nota">Cuento unas 6 o 7 horas de camino al día, lo habitual en las guías, y lo ajusto a dónde hay un pueblo. Los alojamientos salen de OpenStreetMap: llama antes.</p></details>
     <details id="senderos" class="caja"><summary><span>Senderos y rutas señalizadas<small id="sn-resumen"></small></span></summary><div id="sn-lista"></div></details>
     <details id="transporte" class="caja"><summary>Llegar y volver en transporte público</summary><div id="pt-lista"></div></details>
     <details id="servicios" class="caja"><summary><span>Fuentes y refugios en el camino<small id="sv-resumen"></small></span></summary><div id="sv-lista"></div></details>
@@ -1107,6 +1178,7 @@ body:not(.con-ruta) #e-volver { display: none; }
 <div class="zona-mapa"><div id="mapa"></div><div class="mandos"><div class="m-avisos"><p id="aviso-posicion" class="aviso-paradas" role="status" hidden></p><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><p id="aviso-fuentes" class="aviso-paradas" role="status" hidden></p></div><div id="menu-iconos" class="menu-iconos" role="group" aria-label="Qué iconos ver en el mapa" hidden>
   <label class="solo-ruta"><input id="ver-agua" type="checkbox" checked>Agua y refugios en la ruta</label>
   <label class="solo-ruta"><input id="ver-nombres" type="checkbox" checked>Nombres de senderos (GR, PR…)</label>
+  <label class="solo-ruta"><input id="ver-dias" type="checkbox" checked>Dónde acabar cada día</label>
   <label class="solo-plan"><input id="fuentes" type="checkbox">Agua y refugios de la zona</label>
   <label class="solo-plan"><input id="paradas" type="checkbox">Paradas de bus y tren</label>
 </div><button id="foto" class="foto" type="button">Ver foto aérea</button><button id="iconos" class="foto" type="button" aria-expanded="false" aria-controls="menu-iconos">Iconos</button><button id="ampliar" class="foto" type="button">Ampliar mapa</button><button id="g-centrar" class="foto" type="button" hidden>Centrar en mí</button></div><p id="aviso-mapa" class="aviso-mapa" hidden>El mapa no carga bien ahora mismo.</p></div>
@@ -3322,6 +3394,385 @@ Posicion.icono = (rumbo, velocidad) => {
   return L.divIcon({ className: 'yo', iconSize: [34, 34], html: `<svg viewBox="0 0 34 34" style="transform:rotate(${gira ? Math.round(rumbo) : 0}deg)">${gira ? '<path d="M17 0 24 10H10Z"/>' : ''}<circle cx="17" cy="17" r="9"/></svg>` });
 };
 </script>
+<script>// Viajes de varios días: elige dónde dormir cada noche para que las etapas midan lo que se ha pedido. Sin mapa ni red, para poder probarlo aparte.
+// Los sitios los hace dormir/generar.py: [lat, lon, nombre, poblacion, cuantos, alojamientos].
+const Viaje = (Ruta => {
+  const CLASES = ['Refugio guardado', 'Refugio libre', 'Albergue', 'Camping', 'Casa rural o pensión', 'Hotel'];
+  const MAX_DIAS = 60;
+  // Metros en línea recta que se avanzan por hora de camino, y por kilómetro andado. Solo para empezar: luego mandan las etapas ya calculadas.
+  const AVANCE = { pie: { tiempo: 2900, km: 740 }, bici: { tiempo: 9500, km: 740 } };
+  const m = Ruta.metrosEntre;
+
+  // limite: { tipo: 'tiempo' (horas) | 'km', valor } por día. Se apunta algo por debajo, porque es lo que uno se ve capaz de hacer.
+  const mide = (r, l) => l.tipo === 'tiempo' ? r.segundos / 3600 : r.distancia / 1000;
+  const meta = l => l.valor * 0.88;
+  const TOPE = 1.1, MINIMO = 0.5;
+  const encaja = (r, l) => { const x = mide(r, l) / l.valor; return x <= TOPE && x >= MINIMO; };
+  const desajuste = (r, l) => { const x = mide(r, l) / meta(l); return x > 1 ? (x - 1) * 1.6 : 1 - x; };
+
+  // Lo que cuesta acabar el día en un sitio: sin alojamiento conocido, solo si no hay otra cosa.
+  function pega(s, modo) {
+    let p = s[4] ? 0 : 0.45;
+    if (s[4] > 60) p += 0.15; // ciudades grandes: mucha calle para entrar y salir
+    if (s[4] && s[5].every(a => a[0] === 1)) p += 0.2;
+    if (modo === 'bici' && !s[3] && s[5].every(a => a[0] < 2)) p += 0.6;
+    return p;
+  }
+
+  const plano = (p, o) => [(p[1] - o[1]) * 111195 * Math.cos(o[0] * Math.PI / 180), (p[0] - o[0]) * 111195];
+  const mapa = (q, o) => [o[0] + q[1] / 111195, o[1] + q[0] / (111195 * Math.cos(o[0] * Math.PI / 180))];
+  const lado = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const cruzan = (a, b, c, d) => lado(a, b, c) * lado(a, b, d) < 0 && lado(c, d, a) * lado(c, d, b) < 0;
+
+  // Sitios junto a cada punto de la guía y, entre ellos, la cadena con las etapas más parejas.
+  // guia: puntos en plano, sin los extremos. tramos: cuántas etapas quedan hasta el final.
+  function encadenar(guia, ini, fin, d, sitios, usados, modo) {
+    if (!guia.length) return { cadena: [], coste: 0 };
+    const capas = [];
+    for (const g of guia) {
+      const c = [];
+      for (const s of sitios) {
+        const lejos = Math.hypot(s.q[0] - g[0], s.q[1] - g[1]) / d;
+        if (lejos < 0.75 && !usados.has(s)) c.push({ s, propio: pega(s.s, modo) + lejos * 0.5 });
+      }
+      if (!c.length) return null;
+      capas.push(c.sort((a, b) => a.propio - b.propio).slice(0, 40));
+    }
+    const etapa = (a, b) => { const x = Math.hypot(a[0] - b[0], a[1] - b[1]) / d; return x > 1 ? (x - 1) ** 2 * 14 : (1 - x) ** 2 * 5; };
+    capas[0].forEach(x => { x.total = x.propio + etapa(ini, x.s.q); });
+    for (let i = 1; i < capas.length; i++) for (const x of capas[i]) {
+      x.total = Infinity;
+      for (const y of capas[i - 1]) { const t = y.total + etapa(y.s.q, x.s.q) + (y.s === x.s ? 50 : 0); if (t < x.total) { x.total = t; x.de = y; } }
+      x.total += x.propio;
+    }
+    let mejor = null, total = Infinity;
+    for (const x of capas[capas.length - 1]) { const t = x.total + etapa(x.s.q, fin); if (t < total) { total = t; mejor = x; } }
+    const cadena = [];
+    for (let x = mejor; x; x = x.de) cadena.unshift(x.s);
+    return new Set(cadena).size === cadena.length ? { cadena, coste: total / (cadena.length + 1) } : null;
+  }
+
+  // Una vuelta de n etapas: un óvalo que pasa por la salida, hacia ese rumbo.
+  function ovalo(n, d, rumbo, chato) {
+    const paso = 720, pts = [], g = rumbo * Math.PI / 180;
+    for (let i = 0; i <= paso; i++) { const t = i / paso * 2 * Math.PI; pts.push([Math.sin(t) * chato, 1 - Math.cos(t)]); }
+    let largo = 0;
+    const ac = pts.map((p, i) => i ? largo += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0);
+    // La cuerda entre noches es algo más corta que el arco: se agranda para compensar.
+    const e = n * d / largo * (n < 12 ? (Math.PI / n) / Math.sin(Math.PI / n) : 1), out = [];
+    for (let k = 1; k < n; k++) { const p = pts[ac.findIndex(x => x >= largo * k / n)]; out.push([(p[0] * Math.cos(g) + p[1] * Math.sin(g)) * e, (p[1] * Math.cos(g) - p[0] * Math.sin(g)) * e]); }
+    return out;
+  }
+
+  const preparar = (sitios, o) => sitios.map(s => ({ s, q: plano(s, o) }));
+
+  // Añade noches a una vuelta que se ha quedado corta, abriendo una etapa en dos hacia un sitio que quede libre.
+  function alargar(cadena, n, d, sitios, modo) {
+    const v = [{ q: [0, 0] }, ...cadena];
+    while (v.length < n) {
+      let mejor = null;
+      const dentro = new Set(v);
+      for (let i = 0; i < v.length; i++) {
+        const a = v[i].q, b = v[(i + 1) % v.length].q;
+        for (const s of sitios) {
+          const x = Math.hypot(s.q[0] - a[0], s.q[1] - a[1]) / d, y = Math.hypot(s.q[0] - b[0], s.q[1] - b[1]) / d;
+          if (x < 0.6 || y < 0.6 || x > 1.2 || y > 1.2 || dentro.has(s)) continue;
+          const coste = pega(s.s, modo) + (x > 1 ? (x - 1) * 3 : 1 - x) + (y > 1 ? (y - 1) * 3 : 1 - y);
+          if (mejor && coste >= mejor.coste) continue;
+          if (v.some((w, k) => k !== i && k !== (i + 1) % v.length && Math.hypot(w.q[0] - s.q[0], w.q[1] - s.q[1]) < 0.55 * d)) continue;
+          if (v.some((w, k) => { const z = v[(k + 1) % v.length]; return k !== i && (cruzan(a, s.q, w.q, z.q) || cruzan(s.q, b, w.q, z.q)); })) continue;
+          mejor = { i, s, coste };
+        }
+      }
+      if (!mejor) break;
+      v.splice(mejor.i + 1, 0, mejor.s);
+    }
+    return v.slice(1);
+  }
+
+  // Dos días: ir por un lado y volver por otro. El sitio queda más cerca que una etapa en línea recta, porque se da un rodeo.
+  function unaNoche(sitios, origen, d, modo) {
+    const out = [];
+    for (let rumbo = 0; rumbo < 360; rumbo += 45) {
+      const g = mapa([Math.sin(rumbo * Math.PI / 180) * d * 0.75, Math.cos(rumbo * Math.PI / 180) * d * 0.75], origen);
+      let mejor = null, coste = Infinity;
+      for (const s of sitios) { const c = pega(s, modo) + m(s, g) / d * 1.5; if (c < coste && m(s, g) < 0.5 * d) { coste = c; mejor = s; } }
+      if (mejor && !out.some(p => p.noches[0] === mejor)) out.push({ rumbo, coste, noches: [mejor] });
+    }
+    return out.sort((a, b) => a.coste - b.coste);
+  }
+
+  // Los mejores repartos posibles desde "origen", de mejor a peor y hacia lados distintos: [{ noches: [sitio], rumbo, coste }].
+  // Si no caben tantos días sin repetir zona, devuelve menos noches.
+  function repartir({ sitios, origen, dias, limite, modo, avance = AVANCE[modo][limite.tipo] }) {
+    if (dias === 2) return unaNoche(sitios, origen, meta(limite) * avance, modo);
+    const d = meta(limite) * avance, puestos = preparar(sitios, origen).filter(x => Math.hypot(...x.q) > 0.35 * d), nada = new Set(), planes = [];
+    for (let rumbo = 0; rumbo < 360; rumbo += dias > 20 ? 60 : 30) {
+      let mejor = null;
+      // Con muchos días el óvalo entero no cabe en Cataluña: se empieza por el mayor que quepa y se alarga por dentro y por fuera.
+      for (let n = dias; n >= Math.min(3, dias) && !mejor; n = n > 12 ? Math.floor(n * 0.85) : n - 1) for (const chato of [1, 0.6]) {
+        const r = encadenar(ovalo(n, d, rumbo, chato), [0, 0], [0, 0], d, puestos, nada, modo);
+        if (r && r.coste < 1.2 && (!mejor || r.coste < mejor.coste)) mejor = { ...r, rumbo };
+      }
+      if (!mejor) continue;
+      if (mejor.cadena.length < dias - 1) mejor.cadena = alargar(mejor.cadena, dias, d, puestos, modo);
+      planes.push({ rumbo, coste: mejor.coste + (dias - 1 - mejor.cadena.length) * 5, noches: mejor.cadena.map(x => x.s) });
+    }
+    planes.sort((a, b) => a.coste - b.coste);
+    // Primero uno de cada lado; los parecidos, al final.
+    const out = [], resto = [];
+    for (const p of planes) (out.every(x => Math.abs((x.rumbo - p.rumbo + 540) % 360 - 180) >= 60) ? out : resto).push(p);
+    return [...out, ...resto];
+  }
+
+  // Lo que falta del viaje, con el avance que se ha visto en las etapas ya hechas: estira o encoge el camino que queda.
+  function rehacer({ sitios, desde, origen, faltan, limite, modo, avance, usados }) {
+    const n = faltan.length + 1, d = meta(limite) * avance;
+    if (!faltan.length) return [];
+    const fin = plano(desde, origen), puestos = preparar(sitios, origen).filter(x => Math.hypot(...x.q) > 0.35 * d);
+    const linea = [fin, ...faltan.map(s => plano(s, origen)), [0, 0]], c = [-fin[0], -fin[1]], l2 = c[0] ** 2 + c[1] ** 2 || 1;
+    const con = k => linea.map(p => { const t = ((p[0] - fin[0]) * c[0] + (p[1] - fin[1]) * c[1]) / l2, b = [fin[0] + c[0] * t, fin[1] + c[1] * t]; return [b[0] + (p[0] - b[0]) * k, b[1] + (p[1] - b[1]) * k]; });
+    const largo = l => l.reduce((a, p, i) => i ? a + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0, 0);
+    let a = 0.4, b = 1.6;
+    for (let i = 0; i < 20; i++) { const k = (a + b) / 2; if (largo(con(k)) > n * d) b = k; else a = k; }
+    const l = con((a + b) / 2), total = largo(l), guia = [];
+    for (let k = 1, i = 1, va = 0; k < n; k++) {
+      const q = total * k / n;
+      let t = Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]);
+      while (va + t < q && i < l.length - 1) { va += t; i++; t = Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); }
+      const f = t ? (q - va) / t : 0;
+      guia.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * f, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * f]);
+    }
+    const fuera = new Set(puestos.filter(x => usados.has(x.s))), r = encadenar(guia, fin, [0, 0], d, puestos, fuera, modo);
+    return r ? r.cadena.map(x => x.s) : null;
+  }
+
+  // Otro final para una etapa que ha salido larga, corta o imposible. razon = metros en línea recta por hora (o km) que ha dado ese camino.
+  // siguiente: por dónde seguía el viaje, para no desviarse.
+  function otroFinal({ sitios, desde, quitados, siguiente, limite, modo, razon }) {
+    const d = meta(limite) * razon;
+    let mejor = null, coste = Infinity;
+    for (const s of sitios) {
+      if (quitados.has(s)) continue;
+      const x = m(desde, s) / d;
+      if (x > 1.25 || x < 0.5) continue;
+      const c = pega(s, modo) + (x > 1 ? (x - 1) * 5 : (1 - x) * 1.6) + Math.max(0, m(s, siguiente) / d - 1) * 0.9;
+      if (c < coste) { coste = c; mejor = s; }
+    }
+    return mejor;
+  }
+
+  // Por dónde pasar en un viaje de dos días, para no volver por el mismo camino: un pueblo a cada lado.
+  function rodeo(desde, hasta, sitios, signo, limite, avance) {
+    const d = meta(limite) * avance, q = plano(hasta, desde), l = Math.hypot(...q), alto = Math.sqrt(Math.max(0, (d / 2) ** 2 - (l / 2) ** 2)) || l * 0.2;
+    const g = mapa([q[0] / 2 - q[1] / l * alto * signo, q[1] / 2 + q[0] / l * alto * signo], desde);
+    let mejor = null, lejos = Infinity;
+    for (const s of sitios) { if (!s[3] || s === hasta) continue; const x = m(s, g); if (x < lejos && m(s, desde) > 0.2 * d && m(s, hasta) > 0.2 * d) { lejos = x; mejor = s; } }
+    return lejos < 0.4 * d ? mejor : null;
+  }
+
+  // Calcula las etapas de un reparto, de una en una. pedir(puntos) devuelve { ruta } o { fallo }.
+  // Cada etapa que no mide lo pedido se intenta acabar en otro sitio, y lo que queda se ajusta a lo que se avanza de verdad en esa zona.
+  // alCambiar(etapas, faltan) se llama con cada etapa buena. Devuelve { etapas, fallo } (fallo: el servicio ha dejado de responder o no hay paso).
+  async function calcular({ sitios, origen, plan, hechas = [], faltan: quedan, limite, modo, pedir, alCambiar = () => {}, seguir = () => true }) {
+    const etapas = hechas.slice(), usados = new Set(), dos = plan.noches.length === 1, casa = [origen[0], origen[1]];
+    const base = AVANCE[modo][limite.tipo], vistos = [];
+    let faltan = quedan ? quedan.slice() : plan.noches.slice(), desde = casa, fallo = null, escala = 1; // escala: en dos días, cuánto hay que encoger el rodeo
+    // Media de lo previsto y de las últimas etapas; las recientes, que están al lado, pesan más.
+    const avance = () => { const v = vistos.slice(-4); return Math.exp((Math.log(base) + v.reduce((a, x) => a + 2 * Math.log(x), 0)) / (1 + 2 * v.length)); };
+    const una = async (a, b, signo) => {
+      const via = dos ? rodeo(a, b, sitios, signo, limite, avance() * escala) : null;
+      const r = await pedir([a, ...(via ? [via] : []), b]);
+      return r.ruta && !r.ruta.prohibida ? { ruta: r.ruta, via } : { fallo: r.fallo || { tipo: 'sin-ruta' } };
+    };
+    const corte = f => f && !/^sin-/.test(f.tipo || '');
+    const razonDe = (a, b, ruta) => m(a, b) / mide(ruta, limite);
+
+    const usar = f => { for (const s of sitios) if (s === f || m(s, f) < 0.3 * meta(limite) * avance()) usados.add(s); };
+    // Si se sigue un cálculo que se cortó, se parte de las etapas que ya estaban.
+    for (const e of etapas) { if (!dos) vistos.push(razonDe(e.desde, e.fin, e.ruta)); usar(e.fin); desde = e.fin; }
+
+    while (faltan.length) {
+      let mejor = null, fin = faltan[0], razon = avance();
+      const quitados = new Set(usados), rumbo = faltan[1] || casa;
+      for (let intento = 0; intento < 4 && fin; intento++) {
+        quitados.add(fin);
+        const r = await una(desde, fin, 1);
+        if (!seguir()) return { etapas, corte: true };
+        if (corte(r.fallo)) return { etapas, fallo: r.fallo };
+        if (r.ruta) {
+          // Hay sitios sin otra salida que por donde se llega: si se vuelve mucho sobre los pasos de ayer, se prueba otro.
+          const ayer = etapas[etapas.length - 1], repite = ayer ? Ruta.compartido(r.ruta, ayer.ruta) : 0;
+          const x = { ...r, desde, fin, nota: desajuste(r.ruta, limite) + pega(fin, modo) + repite };
+          if (!mejor || x.nota < mejor.nota) mejor = x;
+          if (encaja(r.ruta, limite) && repite < 0.3) break;
+          if (dos) razon = avance() * 0.75 * (escala *= meta(limite) / mide(r.ruta, limite));
+          else razon = Math.sqrt(razon * razonDe(desde, fin, r.ruta));
+        }
+        fin = otroFinal({ sitios, desde, quitados, siguiente: rumbo, limite, modo, razon });
+      }
+      if (!mejor) { fallo = { tipo: 'sin-ruta' }; break; }
+      etapas.push(mejor);
+      if (!dos) vistos.push(razonDe(desde, mejor.fin, mejor.ruta));
+      // Los sitios de al lado tampoco sirven ya: serían un día sin andar.
+      usar(mejor.fin);
+      desde = mejor.fin;
+      faltan = faltan.slice(1);
+      if (faltan.length) faltan = rehacer({ sitios, desde, origen, faltan, limite, modo, avance: avance(), usados }) || faltan;
+      alCambiar(etapas, faltan);
+    }
+    if (fallo) return { etapas, fallo };
+
+    // La última etapa acaba en la salida: si no encaja, se prueba a dormir la última noche en otro sitio.
+    const ultima = await una(desde, casa, 1);
+    if (!seguir()) return { etapas, corte: true };
+    if (!ultima.ruta) return { etapas, fallo: ultima.fallo };
+    let final = { ...ultima, desde, fin: null };
+    const antes = etapas[etapas.length - 1], quitados = new Set(usados);
+    let nota = Math.max(desajuste(antes.ruta, limite), desajuste(final.ruta, limite));
+    for (let intento = 0; intento < 3 && !encaja(final.ruta, limite); intento++) {
+      const rA = dos ? avance() * 0.75 * escala : razonDe(antes.desde, antes.fin, antes.ruta), rB = dos ? rA : razonDe(antes.fin, casa, final.ruta), mt = meta(limite);
+      let s = null, coste = Infinity;
+      for (const x of sitios) {
+        if (quitados.has(x)) continue;
+        const a = m(antes.desde, x) / rA / mt, b = m(x, casa) / rB / mt;
+        if (Math.max(a, b) > 1.6 || Math.min(a, b) < 0.4) continue;
+        const c = pega(x, modo) + 2 * Math.max(Math.abs(a - 1), Math.abs(b - 1));
+        if (c < coste) { coste = c; s = x; }
+      }
+      if (!s) break;
+      quitados.add(s);
+      if (dos) escala *= Math.sqrt(meta(limite) / mide(final.ruta, limite));
+      const a = await una(antes.desde, s, 1), b = a.ruta ? await una(s, casa, 1) : a;
+      if (!seguir()) return { etapas, corte: true };
+      if (corte(a.fallo) || corte(b.fallo)) break;
+      if (!b.ruta) continue;
+      const n = Math.max(desajuste(a.ruta, limite), desajuste(b.ruta, limite));
+      if (n < nota) { nota = n; etapas[etapas.length - 1] = { ...a, desde: antes.desde, fin: s }; final = { ...b, desde: s, fin: null }; }
+    }
+    etapas.push(final);
+    alCambiar(etapas, []);
+    return { etapas };
+  }
+
+  // ---------- De A a B: en cuántos días y por qué zona parar ----------
+  // Más de 8 horas de camino ya no es una excursión de un día. Las guías hablan de 20 a 25 km al día a pie, unas 6 o 7 horas, y de 5 a 8 en bici: ningún día pasa de 7 de media.
+  // Para nombrar la zona se prefiere una villa a un pueblo, y un pueblo a un alojamiento suelto: se reconoce mejor.
+  const LARGA = 8 * 3600, AL_DIA = 7 * 3600, CERCA = { pie: 4000, bici: 5000 };
+  const diasPara = segundos => segundos > LARGA ? Math.max(2, Math.ceil(segundos / AL_DIA)) : 1;
+
+  // tiempo(metros) y sitio(metros) dicen cuándo y dónde se está en cada punto de la ruta. Devuelve null si cabe en un día o
+  // [{ dia, segundos, metros, sitio, lejos, desde, hasta, opciones }]; el último día no lleva sitio. desde y hasta: el trozo de ruta donde tiene sentido parar.
+  function partir({ ruta, sitios, modo, tiempo }) {
+    const dias = diasPara(ruta.segundos), T = ruta.segundos, D = ruta.distancia;
+    if (dias < 2) return null;
+    let s = 90, n = -90, o = 180, e = -180;
+    for (const [a, b] of ruta.coords) { s = Math.min(s, a); n = Math.max(n, a); o = Math.min(o, b); e = Math.max(e, b); }
+    // Un vértice cada 150 m basta para saber a qué altura de la ruta queda cada pueblo.
+    const pts = [];
+    let km = 0, ultimo = -Infinity, real = 0;
+    for (let i = 1; i < ruta.coords.length; i++) real += m(ruta.coords[i - 1], ruta.coords[i]);
+    ruta.coords.forEach((c, i) => { if (i) km += m(ruta.coords[i - 1], c); if (km - ultimo >= 150) { ultimo = km; pts.push([c[0], c[1], km * D / (real || 1)]); } });
+    const junto = [];
+    for (const x of sitios) {
+      if (x[0] < s - 0.04 || x[0] > n + 0.04 || x[1] < o - 0.05 || x[1] > e + 0.05) continue;
+      let lejos = Infinity, en = 0;
+      for (const q of pts) { const y = m(x, q); if (y < lejos) { lejos = y; en = q[2]; } }
+      if (lejos <= CERCA[modo]) junto.push({ sitio: x, lejos, metros: en, t: tiempo(en), propio: pega(x, modo) + (x[4] ? 0 : 0.35) + lejos / 12000 + [0.4, 0.22, 0][x[3]] });
+    }
+    // Donde no hay nada cerca, el corte queda en su sitio ideal y se dice.
+    const ideal = [];
+    for (let k = 1; k < dias; k++) { let a = 0, b = D; for (let i = 0; i < 30; i++) { const c = (a + b) / 2; if (tiempo(c) < T * k / dias) a = c; else b = c; } ideal.push({ sitio: null, lejos: 0, metros: a, t: tiempo(a), propio: 1.2 }); }
+    const H = T / dias, coste = x => (x > H ? 11 : 5) * ((x - H) / H) ** 2;
+    let capa = [{ t: 0, total: 0 }];
+    for (let k = 1; k < dias; k++) {
+      const nueva = [...junto.filter(x => Math.abs(x.t - H * k) < H * 0.45), ideal[k - 1]].map(x => ({ ...x, total: Infinity }));
+      for (const x of nueva) for (const y of capa) { if (y.t >= x.t) continue; const c = y.total + coste(x.t - y.t) + x.propio; if (c < x.total) { x.total = c; x.de = y; } }
+      capa = nueva.filter(x => x.total < Infinity);
+      if (!capa.length) return null;
+    }
+    let x = capa.reduce((a, b) => b.total + coste(T - b.t) < a.total + coste(T - a.t) ? b : a);
+    const cortes = [];
+    for (; x.de; x = x.de) cortes.unshift(x);
+    const en = t => { let a = 0, b = D; for (let i = 0; i < 30; i++) { const c = (a + b) / 2; if (tiempo(c) < t) a = c; else b = c; } return a; };
+    return [...cortes, { metros: D, t: T }].map((c, i) => {
+      const previo = i ? cortes[i - 1] : { t: 0, metros: 0 }, fin = i === cortes.length;
+      const margen = Math.min(3600, H * 0.15);
+      return { dia: i + 1, segundos: c.t - previo.t, metros: c.metros - previo.metros, km: c.metros, sitio: c.sitio || null, lejos: c.lejos || 0,
+        ...(fin ? {} : { desde: en(c.t - margen), hasta: en(c.t + margen), opciones: junto.filter(y => y.sitio !== c.sitio && y.sitio[4] && Math.abs(y.t - c.t) <= margen).sort((a, b) => a.propio - b.propio).slice(0, 3).map(y => y.sitio) }) };
+    });
+  }
+
+  // ---------- Fechas y textos ----------
+  const dia = (fecha, n) => { const f = new Date(fecha + 'T12:00'); f.setDate(f.getDate() + n); return [f.getFullYear(), f.getMonth() + 1, f.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
+  const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000) + 1;
+  const cuantosDias = n => n === 7 ? '1 semana' : n === 14 ? '2 semanas' : n === 21 ? '3 semanas' : n + ' días';
+
+  function totales(etapas) {
+    const s = f => etapas.reduce((a, e) => a + f(e), 0);
+    return { distancia: s(e => e.ruta.distancia), segundos: s(e => e.ruta.segundos), subida: s(e => e.ruta.subida), carretera: s(e => e.ruta.carretera), sinCama: etapas.filter((e, i) => e.fin && !e.fin[4]).length };
+  }
+
+  return { CLASES, MAX_DIAS, AVANCE, mide, meta, encaja, repartir, calcular, rehacer, otroFinal, rodeo, diasPara, partir, dia, diasEntre, cuantosDias, totales };
+})(typeof module !== 'undefined' ? require('./ruta.js') : Ruta);
+if (typeof module !== 'undefined') module.exports = Viaje;
+</script>
+<script>// Dónde dormir (dormir/sitios.json) y, en las rutas de más de un día, en cuántos días hacerlas y por qué zona parar.
+function Dormir({ mapa, actual, modo, tiempo, situar, alCargar }) {
+  const $ = id => document.getElementById(id), dist = Ruta.distanciaTexto;
+  const nuevo = (tag, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tag), props); e.append(...hijos); return e; };
+  let datos = null, cargando = null, dibujada = null, mal = false;
+  const capa = L.layerGroup().addTo(mapa);
+  const cargar = () => cargando ??= fetch('dormir/sitios.json', { signal: AbortSignal.timeout(30000) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => datos = d).catch(e => { cargando = null; throw e; });
+
+  // Los alojamientos que constan en un sitio, con teléfono y página si los hay.
+  function camas(s) {
+    if (!s[4]) return nuevo('p', { className: 'nota', textContent: 'No consta ningún alojamiento. Busca dónde dormir antes de salir.' });
+    const li = s[5].map(([clase, nombre, , , d = {}]) => nuevo('li', {}, nuevo('span', { textContent: `${nombre || 'Sin nombre'} · ${Viaje.CLASES[clase].toLowerCase()}` }),
+      ...(d.tel ? [' ', nuevo('a', { href: 'tel:' + d.tel.split(/[;,]/)[0].replace(/[^+\d]/g, ''), textContent: 'Llamar' })] : []),
+      ...(d.web ? [' ', nuevo('a', { href: d.web, target: '_blank', rel: 'noopener', textContent: 'Página' })] : [])));
+    if (s[4] > s[5].length) li.push(nuevo('li', { textContent: s[4] - s[5].length === 1 ? 'Y otro más.' : `Y ${s[4] - s[5].length} más.` }));
+    return nuevo('ul', { className: 'camas' }, ...li);
+  }
+  const cuantas = s => s[4] ? s[4] === 1 ? '1 alojamiento' : s[4] + ' alojamientos' : 'no consta alojamiento';
+
+  const etapas = r => !r || Viaje.diasPara(r.segundos) < 2 || !datos ? null : r.reparto === undefined ? r.reparto = Viaje.partir({ ruta: r, sitios: datos.sitios, modo: modo(), tiempo: tiempo(r) }) : r.reparto;
+  const lugar = (e, r) => e.sitio ? e.sitio[2] : `el km ${Math.round(e.km / 1000)}`;
+
+  function pintar() {
+    const r = actual(), larga = !!r && Viaje.diasPara(r.segundos) > 1, l = etapas(r);
+    $('etapas').hidden = !l;
+    if (larga && !datos && !mal) cargar().then(() => { if (actual() === r) alCargar(); }).catch(() => { mal = true; });
+    if (dibujada === r && r) return;
+    capa.clearLayers();
+    dibujada = l ? r : null;
+    if (!l) return;
+    const n = l.length, cortes = l.slice(0, -1);
+    $('et-titulo').replaceChildren(`Mejor en ${n} días`, nuevo('small', { textContent: 'Parando por ' + cortes.map(e => lugar(e, r)).join(cortes.length > 2 ? ', ' : ' y ') }));
+    $('et-lista').replaceChildren(...l.map((e, i) => {
+      const li = nuevo('li', {}, nuevo('strong', { textContent: e.sitio ? `Día ${e.dia}: hasta la zona de ${e.sitio[2]}` : i === n - 1 ? `Día ${e.dia}: hasta el final` : `Día ${e.dia}: hasta el km ${Math.round(e.km / 1000)}, más o menos` }),
+        nuevo('small', { textContent: `Unas ${Ruta.tiempoTexto(e.segundos)} · ${dist(e.metros)}` }));
+      if (i === n - 1) return li;
+      const ver = nuevo('button', { type: 'button', className: 'texto', textContent: 'Ver la zona', onclick: () => mapa.fitBounds(L.latLngBounds(situar(r).trozo(e.desde, e.hasta)), { padding: [40, 40], maxZoom: 14 }) });
+      li.append(nuevo('p', { className: 'nota', textContent: `Buen sitio para parar entre el km ${Math.round(e.desde / 1000)} y el ${Math.round(e.hasta / 1000)}.${e.lejos >= 300 ? ` ${e.sitio[2]} queda a ${dist(e.lejos)} de la ruta.` : ''}${e.opciones.length ? ' También: ' + e.opciones.map(s => s[2]).join(', ') + '.' : ''}` }));
+      li.append(e.sitio ? nuevo('details', {}, nuevo('summary', { textContent: `Dormir en ${e.sitio[2]} (${cuantas(e.sitio)})` }), camas(e.sitio)) : nuevo('p', { className: 'nota', textContent: 'No consta ningún pueblo ni alojamiento cerca. Lleva con qué dormir o cambia la ruta.' }), ver);
+      return li;
+    }));
+    for (const e of cortes) {
+      const s = situar(r);
+      L.polyline(s.trozo(e.desde, e.hasta), { color: '#ffc400', weight: 22, opacity: 0.45, interactive: false, className: 'fin-dia' }).addTo(capa).bringToBack();
+      L.marker(s.punto(e.km), { interactive: false, keyboard: false, icon: L.divIcon({ className: 'fin-dia rotulo-dia', iconSize: [0, 0], html: nuevo('span', { textContent: `Fin día ${e.dia}${e.sitio ? ' · ' + e.sitio[2] : ''}` }).outerHTML }) }).addTo(capa);
+    }
+  }
+
+  return {
+    cargar, camas, cuantas, pintar, etapas,
+    olvidar() { dibujada = null; capa.clearLayers(); $('etapas').hidden = true; },
+    ocultar(si) { if (si) capa.remove(); else capa.addTo(mapa); }
+  };
+}
+</script>
 <script>// Guardar rutas en el aparato y seguirlas sin cobertura. "app" trae lo que hace falta de la pantalla principal.
 const Guia = app => {
   const $ = id => document.getElementById(id), { mapa, colores } = app;
@@ -3860,7 +4311,7 @@ const Guia = app => {
     $('reintentar').hidden = true;
   }
 
-  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); if (senales) senales.olvidar(); foco = null; $('resultado').hidden = true; ampliar(false); document.body.classList.remove('con-ruta'); }
+  function limpiarRuta() { capa.clearLayers(); mapa.closePopup(); capaPunto.clearLayers(); if (paradas) paradas.olvidar(); dibujada = null; if (fuentes) fuentes.olvidar(); if (senales) senales.olvidar(); if (dormirEn) dormirEn.olvidar(); foco = null; $('resultado').hidden = true; ampliar(false); document.body.classList.remove('con-ruta'); }
 
   function pedir() {
     abierta = null;
@@ -4046,7 +4497,9 @@ const Guia = app => {
     const dist = Ruta.distanciaTexto, avisos = [];
     const [baja, media, alta] = ruta.confianza;
     const l = luz(ruta), c = ruta.cruces, z = ruta.zonas;
-    if (l && l.tipo === 'noche') avisos.push(`Posible llegada de noche: hacia las ${hora(l.llegada)}, y el sol se pone a las ${hora(l.pone)}. Irías a oscuras unos ${dist(ruta.distancia * l.parte)}.`);
+    // En una ruta de varios días no tiene sentido decir que se llega de noche el primero.
+    const varios = ruta.segundos > 12 * 3600 && dormirEn.etapas(ruta);
+    if (l && l.tipo === 'noche' && !varios) avisos.push(`Posible llegada de noche: hacia las ${hora(l.llegada)}, y el sol se pone a las ${hora(l.pone)}. Irías a oscuras unos ${dist(ruta.distancia * l.parte)}.`);
     if (c && c.rapidas.length) avisos.push(c.rapidas.length === 1 ? `Posible cruce de una carretera rápida${c.rapidas[0].nombre ? ' (' + c.rapidas[0].nombre + ')' : ''}.` : `Posibles cruces de carreteras rápidas: ${c.rapidas.length}.`);
     if (c && c.agua.length) avisos.push(`${c.agua.length === 1 ? 'Un posible cruce' : c.agua.length + ' posibles cruces'} de riera sin puente. No cruces si baja agua con fuerza.`);
     if (ruta.metros.trafico > 0) avisos.push(`Hay ${dist(ruta.metros.trafico)} por carretera con posible tráfico.`);
@@ -4058,7 +4511,7 @@ const Guia = app => {
     if (l && l.tipo === 'justo') avisos.push(`Vas justo de luz: llegarías hacia las ${hora(l.llegada)} y el sol se pone a las ${hora(l.pone)}.`);
     if (z && z.some(x => x.q <= 100)) avisos.push(`Hay ${dist(z.filter(x => x.q <= 100).reduce((a, x) => a + x.metros, 0))} en zona inundable.`);
     if (ruta.analizada && (!c || !z)) avisos.push('No he podido comprobar todos los cruces de agua y carreteras, o las zonas inundables.');
-    $('t-llegada').textContent = l ? `Llegarías hacia las ${hora(l.llegada)}, sin contar pausas.` : '';
+    $('t-llegada').textContent = varios ? `Son ${Ruta.tiempoTexto(ruta.segundos)} de camino sin pausas: demasiado para un solo día.` : l ? `Llegarías hacia las ${hora(l.llegada)}, sin contar pausas.` : '';
     for (const p of puestos()) {
       const m = lejania(ruta, p.m.getLatLng()).metros;
       if (m > 500) avisos.unshift(`La ruta no llega hasta ${nombreDe(p)}: se queda a ${dist(m)}. No hay más camino en el mapa por el que se pueda pasar.`);
@@ -4093,7 +4546,7 @@ const Guia = app => {
     if (conFoco) { const e = $('opciones').querySelector(`[data-clase="${conFoco}"]`); if (e) e.focus(); }
 
     let nota = '';
-    if (abierta) nota = abierta.cambiada ? `El mapa ha cambiado desde que se creó esta ruta (medía ${dist(abierta.envio.metros)}): puede no ser exactamente la misma.` : abierta.origen === 'enlace' ? 'Ruta recibida por enlace.' : 'Ruta guardada en este aparato.';
+    if (abierta) nota = abierta.cambiada ? `El mapa ha cambiado desde que se creó esta ruta (medía ${dist(abierta.envio.metros)}): puede no ser exactamente la misma.` : abierta.origen === 'etapa' ? 'Una etapa de tu viaje. Aquí puedes guardarla con su mapa, seguirla o descargarla.' : abierta.origen === 'enlace' ? 'Ruta recibida por enlace.' : 'Ruta guardada en este aparato.';
     else if (circular) {
       const hay = new Set(rutas.map(x => Vuelta.dificultad(x.ruta, modo).nivel)), faltas = Vuelta.NOMBRES.filter((_, i) => !hay.has(i)).map(x => x.toLowerCase());
       if (!sel.exactas) nota = `${calculando || faltan ? 'De momento no hay' : 'No he encontrado'} ninguna que se ajuste bien a ${medidaTexto()}. Estas son las más cercanas.`;
@@ -4118,6 +4571,7 @@ const Guia = app => {
     paradas.pintar();
     fuentes.pintar();
     senales.pintar();
+    dormirEn.pintar();
     pintarPerfil(ruta);
     pintarAgua(ruta);
     listar('revisar-baja', ruta, 0);
@@ -4162,7 +4616,7 @@ const Guia = app => {
 
   let capaPunto = L.layerGroup().addTo(mapa);
   const grafico = Grafico($('p-grafico'), { alMirar: mirarPerfil });
-  let posicion = null, guia = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
+  let posicion = null, guia = null, dormirEn = null, paradas = null, fuentes = null, senales = null, otras = [], lluvia = null, buscandoLluvia = false, textoLluvia = '';
   const MITECO = 'https://gis.miteco.gob.es/geoserver/agua/Zi_laminas_q';
   const cacheTeselas = new Map();
 
@@ -4354,12 +4808,14 @@ const Guia = app => {
     }
     if (ruta.servicios) for (const x of [...ruta.servicios.agua, ...ruta.servicios.refugios]) marcas.push({ p: [x.punto[1], x.punto[2]], nombre: `${Servicios.nombre(x.punto)} (${Servicios.CLASES[x.punto[0]].detalle.split('.')[0].toLowerCase()})` });
     const nombre = titulo('Mapa de camins'), archivo = (nombre.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'ruta') + '.gpx';
-    const contenido = new File([Ruta.gpx(ruta, nombre, marcas, modo)], archivo, { type: 'application/gpx+xml' });
+    return entregar(new File([Ruta.gpx(ruta, nombre, marcas, modo)], archivo, { type: 'application/gpx+xml' }));
+  }
+  async function entregar(contenido) {
     // En el iPhone el archivo se ofrece directamente a las demás aplicaciones, o para guardarlo en Archivos.
     if (esIphone && navigator.canShare && navigator.canShare({ files: [contenido] }))
       try { return await navigator.share({ files: [contenido] }); } catch (e) { if (e.name === 'AbortError') return; }
     const url = URL.createObjectURL(contenido);
-    const e = Object.assign(document.createElement('a'), { href: url, download: archivo });
+    const e = Object.assign(document.createElement('a'), { href: url, download: contenido.name });
     document.body.append(e); e.click(); e.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
@@ -4663,7 +5119,7 @@ const Guia = app => {
   $('iconos').addEventListener('click', () => menuIconos($('menu-iconos').hidden));
   mapa.on('popupopen', () => menuIconos(false));
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('menu-iconos').hidden) menuIconos(false); else ampliar(false); });
-  for (const cual of ['agua', 'nombres']) {
+  for (const cual of ['agua', 'nombres', 'dias']) {
     let oculto = false;
     try { oculto = !!localStorage.getItem('sin-' + cual); } catch { /* se ven */ }
     verIcono(cual, !oculto);
@@ -4723,6 +5179,11 @@ const Guia = app => {
     },
     alCargar() { if (dibujada) pintar(); }
   });
+  dormirEn = Dormir({
+    mapa, actual: () => dibujada, modo: () => modo, situar: sitiosDe,
+    tiempo: r => { const p = perfilDe(r); return p ? d => Perfil.en(p, d).tiempo : d => r.segundos * d / r.distancia; },
+    alCargar() { if (dibujada) pintar(); }
+  });
   guia = Guia({
     ver: verGuardada, repintar() { if (dibujada && !guia.activa()) pintar(); }, hayEnlace: () => { const e = Enlace.leer(location.hash); return !!e && !e.error; },
     mapa, fuentes, senales, colores: COLOR, pin: pinDe,
@@ -4742,7 +5203,7 @@ const Guia = app => {
       const poner = x => si ? x.remove() : x.addTo(mapa);
       poner(capa); capaPunto.clearLayers(); puestos().forEach(p => poner(p.m)); poner(foto ? capaFoto : capaMapa);
       if (vista === 'agua') poner(capaAgua);
-      posicion.ocultar(si); paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si);
+      posicion.ocultar(si); paradas.ocultar(si); fuentes.ocultar(si); senales.ocultar(si); dormirEn.ocultar(si);
       $('aviso-mapa').hidden = true;
       if (!si && pendiente) { const x = pendiente; pendiente = null; setTimeout(() => abrir(x)); }
     }
@@ -4753,7 +5214,7 @@ const Guia = app => {
   // ---------- Pantalla de rutas circulares ----------
   // construir.js mete este trozo dentro de app.js: por eso usa sus variables y envuelve sus funciones.
   {
-    const cuerpo = document.body.classList, PANTALLAS = ['inicio', 'simple', 'todo'];
+    const cuerpo = document.body.classList, PANTALLAS = ['inicio', 'simple', 'todo', 'viaje'];
     let alElegir = false, situando = false, olvidada = false; // buscar en cuanto haya salida; esperando la posición
     const crear = (tipo, datos, ...hijos) => { const e = Object.assign(document.createElement(tipo), datos); e.append(...hijos); return e; };
     const salida = () => puntos[0], escrito = () => (salida().texto || '').trim();
@@ -4777,10 +5238,8 @@ const Guia = app => {
       $(sencillo ? 't-llegada' : 'ayuda').before(document.querySelector('.salida'));
     }
 
-    function marcarEntrada() {
+    let marcarEntrada = () => {
       const h = $('e-horas'), texto = Ruta.tiempoTexto(cuanto.tiempo * 3600);
-      h.value = cuanto.tiempo;
-      h.style.setProperty('--lleno', `calc(17px + (100% - 34px) * ${(cuanto.tiempo - 1) / 7})`);
       h.setAttribute('aria-valuetext', texto);
       $('e-t-horas').textContent = texto;
       $('e-sencilla').hidden = !circular || !cuerpo.contains('todo');
@@ -4788,14 +5247,17 @@ const Guia = app => {
       $('e-aqui').setAttribute('aria-pressed', String(listo() && salida().texto === Posicion.NOMBRE));
       if (cuerpo.contains('inicio') && $('texto-A')) $('texto-A').placeholder = 'O escribe un pueblo o lugar';
       const sitio = !anonimo(salida().texto) ? 'desde ' + salida().texto : salida().texto === Posicion.NOMBRE ? 'desde donde estás' : 'desde el punto del mapa';
-      $('e-resumen').textContent = `${medida === 'tiempo' ? Ruta.tiempoTexto(cuanto.tiempo * 3600) : cuanto.km[modo] + ' km'} ${modo === 'bici' ? 'en bici' : 'a pie'} ${sitio}`;
-    }
+      if (cuerpo.contains('viaje')) $('e-resumen').textContent = `${Viaje.cuantosDias(viaje.dias)} ${viaje.modo === 'bici' ? 'en bici' : 'a pie'} ${viaje.texto ? 'desde ' + viaje.texto : 'desde tu salida'}, hasta ${alDia(viaje.limite)} al día`;
+      else $('e-resumen').textContent = `${medida === 'tiempo' ? Ruta.tiempoTexto(cuanto.tiempo * 3600) : cuanto.km[modo] + ' km'} ${modo === 'bici' ? 'en bici' : 'a pie'} ${sitio}`;
+    };
 
     function pantalla(cual) {
       const antes = PANTALLAS.find(p => cuerpo.contains(p));
       alElegir = false;
       if (cual === 'todo' && situando) { situando = false; olvidada = true; }
-      cuerpo.remove(...PANTALLAS, 'tocando');
+      // En el viaje la salida la dibuja su propia capa, para que no se mueva sin querer.
+      if (cual !== 'viaje' && antes === 'viaje') { if (viaje && viaje.calculando) { viaje.control.abort(); viaje.calculando = false; } if (salida().m) salida().m.addTo(mapa); }
+      cuerpo.remove(...PANTALLAS, 'tocando', 'etapa');
       cuerpo.add(cual);
       if (cual === 'inicio') {
         ampliar(false);
@@ -4803,6 +5265,7 @@ const Guia = app => {
         if (medida !== 'tiempo') $('por-tiempo').click();
         avisar('');
       } else $('anadir').before($('puntos'));
+      if (cual === 'viaje') { if (salida().m) salida().m.remove(); capaViaje.addTo(mapa); } else capaViaje.remove();
       ordenar(cual !== 'todo');
       if (cual !== antes) document.querySelector('.panel').scrollTop = 0;
       pintarPuntos();
@@ -4810,6 +5273,7 @@ const Guia = app => {
     }
 
     function lanzar() {
+      if (pasos.dias) return void lanzarViaje();
       pantalla('simple');
       mapa.setView(salida().m.getLatLng(), 13, { animate: false });
       calcularVueltas();
@@ -4841,7 +5305,7 @@ const Guia = app => {
 
     // Se añade lo de esta pantalla a lo que ya hace cada función.
     const envolver = (base, despues) => function (...x) { const r = base.apply(this, x); despues(...x); return r; };
-    pintarPuntos = envolver(pintarPuntos, marcarEntrada);
+    pintarPuntos = envolver(pintarPuntos, () => marcarEntrada());
     colocar = envolver(colocar, p => { p.cambiado = false; });
     pedir = envolver(pedir, () => { cuerpo.add('sin-buscar'); marcarEntrada(); });
     calcularVueltas = envolver(calcularVueltas, () => cuerpo.remove('sin-buscar'));
@@ -4855,6 +5319,7 @@ const Guia = app => {
       if (id === 'A') situando = false;
       ponerBase(id, lat, lon, nombre);
       if (id !== 'A' || !listo()) return;
+      if (cuerpo.contains('viaje')) pantalla('inicio');
       if (!cuerpo.contains('inicio')) return;
       if (cuerpo.contains('tocando')) tocar(false);
       avisar('');
@@ -4876,7 +5341,6 @@ const Guia = app => {
     $('e-sencilla').addEventListener('click', () => pantalla('inicio'));
     $('e-todo').addEventListener('click', () => pantalla('todo'));
     $('e-mas').addEventListener('click', () => pantalla('todo'));
-    $('e-horas').addEventListener('input', () => { cuanto.tiempo = +$('e-horas').value; textoCuanto(); if (hechas.length || calculando) pedir(); marcarEntrada(); });
     // Se abre al pulsar "Ruta circular"; al cerrarla se vuelve a ir de A a B, con los puntos que hubiera.
     $('tipo-vuelta').addEventListener('click', () => { pantalla('inicio'); $('e-titulo').focus({ preventScroll: true }); });
     for (const id of ['e-cerrar', 'e-cerrar-2']) $(id).addEventListener('click', () => { pantalla('todo'); $('tipo-ida').click(); $('tipo-vuelta').focus({ preventScroll: true }); });
@@ -4887,6 +5351,286 @@ const Guia = app => {
       if (mal && !/Sigo intentándolo/.test(a.textContent)) situando = alElegir = false;
       if (!a.hidden) avisar(a.textContent, mal);
     }).observe($('aviso-posicion'), { childList: true, attributes: true });
+
+    // ---------- Viajes de varios días ----------
+    // Va dentro de circular.js. La línea de tiempo pasa de horas a días; con días se calculan etapas entre sitios donde dormir.
+    const DIAS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 17, 21, 25, 30, 37, 45, 52, 60], LINEA = [...Array.from({ length: 15 }, (_, i) => ({ horas: 1 + i / 2 })), ...DIAS.map(d => ({ dias: d }))];
+    const RITMO = { tiempo: { pie: [2, 10, 0.5], bici: [2, 10, 0.5] }, km: { pie: [6, 40, 1], bici: [15, 150, 5] } };
+    const pasos = { dias: 0, medida: 'tiempo', tiempo: { pie: 6, bici: 6 }, km: { pie: 20, bici: 60 } }; // dias 0 = una vuelta de horas
+    const FECHA = { weekday: 'short', day: 'numeric', month: 'short' }, enFecha = (f, o = FECHA) => new Date(f + 'T12:00').toLocaleDateString('es', o);
+    const VIAJES = 'viajes-v1', dist = Ruta.distanciaTexto, COLORES = ['#1b5fc4', '#7a1fa2'];
+    let viaje = null, capaViaje = L.layerGroup(), mirando = null, mesVisto = null, eligiendo = null, viajes = [];
+    const limite = () => ({ tipo: pasos.medida, valor: pasos[pasos.medida][modo] });
+    const alDia = l => l.tipo === 'tiempo' ? Ruta.tiempoTexto(l.valor * 3600) : l.valor + ' km';
+    const casaDe = v => v.texto || 'la salida', sitioDe = (v, s) => s ? s[2] : casaDe(v);
+
+    // ---------- La línea, el ritmo y el calendario ----------
+    function marcarDias() {
+      const n = pasos.dias, h = $('e-horas');
+      let i = LINEA.findIndex(x => n ? x.dias >= n : x.horas >= cuanto.tiempo);
+      if (i < 0) i = LINEA.length - 1;
+      h.value = i;
+      h.style.setProperty('--lleno', `calc(17px + (100% - 34px) * ${i / (LINEA.length - 1)})`);
+      if (n) { $('e-t-horas').textContent = Viaje.cuantosDias(n); h.setAttribute('aria-valuetext', Viaje.cuantosDias(n)); }
+      $('e-dias').hidden = !n;
+      $('e-mas').hidden = !!n;
+      $('e-buscar').textContent = n ? 'Preparar el viaje' : 'Buscar rutas';
+      $('e-volver-viaje').hidden = !(viaje && viaje.etapas.length);
+      if (!n) return;
+      const [min, max, paso] = RITMO[pasos.medida][modo], v = pasos[pasos.medida][modo], r = $('e-ritmo');
+      [r.min, r.max, r.step] = [min, max, paso];
+      r.value = v;
+      r.style.setProperty('--lleno', `calc(17px + (100% - 34px) * ${(v - min) / (max - min)})`);
+      $('l-ritmo').textContent = modo === 'bici' ? '¿Cuánto pedaleas al día?' : '¿Cuánto caminas al día?';
+      $('e-t-ritmo').textContent = alDia(limite());
+      r.setAttribute('aria-valuetext', alDia(limite()));
+      $('r-horas').setAttribute('aria-pressed', String(pasos.medida === 'tiempo'));
+      $('r-km').setAttribute('aria-pressed', String(pasos.medida === 'km'));
+      const f = $('fecha').value;
+      $('e-calendario').textContent = f ? `Del ${enFecha(f)} al ${enFecha(Viaje.dia(f, n - 1))}` : 'Elegir las fechas';
+      pintarMes();
+    }
+    marcarEntrada = envolver(marcarEntrada, marcarDias);
+    $('e-horas').addEventListener('input', () => { eligiendo = null; const x = LINEA[+$('e-horas').value]; pasos.dias = x.dias || 0; if (x.horas) { cuanto.tiempo = x.horas; textoCuanto(); } if (hechas.length || calculando) pedir(); marcarEntrada(); });
+    $('e-ritmo').addEventListener('input', () => { pasos[pasos.medida][modo] = +$('e-ritmo').value; marcarEntrada(); });
+    for (const [id, t] of [['r-horas', 'tiempo'], ['r-km', 'km']]) $(id).addEventListener('click', () => { pasos.medida = t; marcarEntrada(); });
+    $('e-calendario').addEventListener('click', () => {
+      const abre = $('e-mes').hidden;
+      $('e-mes').hidden = !abre;
+      $('e-calendario').setAttribute('aria-expanded', String(abre));
+      mesVisto = ($('fecha').value || Viaje.dia(new Date().toISOString().slice(0, 10), 1)).slice(0, 7);
+      eligiendo = null;
+      pintarMes();
+    });
+    const hoy = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
+    function pintarMes() {
+      if ($('e-mes').hidden) return;
+      const primero = mesVisto + '-01', hueco = (new Date(primero + 'T12:00').getDay() + 6) % 7, [a, m] = mesVisto.split('-').map(Number), largo = new Date(a, m, 0).getDate();
+      const desde = eligiendo || $('fecha').value, hasta = eligiendo ? eligiendo : Viaje.dia(desde, pasos.dias - 1), foco = document.activeElement && document.activeElement.dataset.dia;
+      const mover = (n, texto, etiqueta) => { const b = crear('button', { type: 'button', className: 'icono', textContent: texto }); b.setAttribute('aria-label', etiqueta); b.addEventListener('click', () => { const d = new Date(a, m - 1 + n, 1, 12); mesVisto = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; pintarMes(); }); return b; };
+      const atras = mover(-1, '‹', 'Mes anterior'); atras.disabled = mesVisto <= hoy().slice(0, 7);
+      const dias = Array.from({ length: largo }, (_, i) => {
+        const f = `${mesVisto}-${String(i + 1).padStart(2, '0')}`, b = crear('button', { type: 'button', textContent: i + 1, className: f === desde || f === hasta ? 'punta' : f > desde && f < hasta ? 'medio' : '' });
+        b.dataset.dia = f;
+        b.setAttribute('aria-label', enFecha(f, { weekday: 'long', day: 'numeric', month: 'long' }));
+        b.setAttribute('aria-pressed', String(f >= desde && f <= hasta));
+        b.disabled = f < hoy() || !!eligiendo && f > Viaje.dia(eligiendo, Viaje.MAX_DIAS - 1);
+        if (!i) b.style.gridColumnStart = hueco + 1;
+        b.addEventListener('click', () => {
+          if (!eligiendo || f <= eligiendo) { eligiendo = f; return pintarMes(); }
+          $('fecha').value = eligiendo; pasos.dias = Viaje.diasEntre(eligiendo, f); eligiendo = null;
+          marcarEntrada();
+        });
+        return b;
+      });
+      $('e-mes').replaceChildren(crear('p', { className: 'nota', textContent: eligiendo ? 'Ahora toca el día que vuelves.' : 'Toca el día que sales y luego el día que vuelves.' }),
+        crear('div', { className: 'mes-cabeza' }, atras, crear('strong', { textContent: enFecha(primero, { month: 'long', year: 'numeric' }) }), mover(1, '›', 'Mes siguiente')),
+        crear('div', { className: 'mes' }, ...'LMXJVSD'.split('').map(x => crear('span', { textContent: x })), ...dias));
+      if (foco) { const b = $('e-mes').querySelector(`[data-dia="${foco}"]`); if (b) b.focus(); }
+    }
+
+    // ---------- Calcular ----------
+    async function lanzarViaje(otra) {
+      const q = salida().m.getLatLng();
+      if (viaje && viaje.control) viaje.control.abort();
+      const v = viaje = { dias: pasos.dias, limite: limite(), modo, origen: [q.lat, q.lng], texto: anonimo(salida().texto) ? '' : salida().texto, fecha: $('fecha').value || hoy(), etapas: [], faltan: null,
+        tanda: otra ? otra.tanda + 1 : 0, planes: otra ? otra.planes : null };
+      pantalla('viaje');
+      mapa.setView(q, 11, { animate: false });
+      pintarViaje();
+      await seguirViaje(v);
+    }
+    async function seguirViaje(v) {
+      v.control = new AbortController();
+      const { signal } = v.control, vivo = () => viaje === v && !signal.aborted;
+      v.calculando = true; v.error = '';
+      pintarViaje();
+      try {
+        const { sitios } = await dormirEn.cargar();
+        if (!v.planes) {
+          await dormir(30); // que se vea el aviso antes de ponerse a repartir
+          v.planes = Viaje.repartir({ sitios, origen: v.origen, dias: v.dias, limite: v.limite, modo: v.modo });
+        }
+        if (!vivo()) return;
+        if (!v.planes.length) { v.error = 'No encuentro bastantes sitios donde dormir a esa distancia unos de otros desde aquí. Prueba con otras horas al día o con otra salida.'; v.sinArreglo = true; }
+        else {
+          const plan = v.planes[v.tanda % v.planes.length];
+          v.previstos = plan.noches.length + 1;
+          const pide = async pts => {
+            const r = await pedirRuta(pts.map(p => ({ lat: p[0], lng: p[1] })), v.modo, 3, signal);
+            if (r.ruta) Object.assign(r.ruta, { nivel: 3, extra: '' });
+            if (!signal.aborted) await dormir(500); // sin apretar a un servicio gratuito
+            return r;
+          };
+          const r = await Viaje.calcular({ sitios, origen: v.origen, plan, hechas: v.etapas, faltan: v.faltan, limite: v.limite, modo: v.modo, pedir: pide, seguir: vivo, alCambiar(etapas, faltan) { v.etapas = etapas.slice(); v.faltan = faltan; if (vivo()) pintarViaje(); } });
+          if (!vivo()) return;
+          v.etapas = r.etapas;
+          if (r.fallo) v.error = /^sin-/.test(r.fallo.tipo || '') ? 'No encuentro paso para acabar esta vuelta. Prueba con otro viaje distinto.' : 'El servicio de rutas ha dejado de responder. Lo que ya está se queda: espera un minuto y pulsa "Seguir calculando".';
+          if (r.fallo && /^sin-/.test(r.fallo.tipo || '')) v.sinArreglo = true;
+        }
+      } catch { if (vivo()) v.error = 'No he podido cargar los sitios donde dormir. Comprueba tu conexión y vuelve a probar.'; }
+      if (viaje !== v) return;
+      v.calculando = false;
+      v.acabado = !v.error && !signal.aborted;
+      pintarViaje();
+    }
+
+    // ---------- Ver el viaje ----------
+    const nieve = (e, f) => { const alto = e.ruta.alturas.reduce((a, h) => h > a ? h : a, 0), mes = +f.slice(5, 7); return alto >= (mes === 11 || mes === 5 ? 2000 : 1500) && (mes >= 11 || mes <= 5) ? alto : 0; };
+    function camino(e) { return `${sitioDe(viaje, e.desde[2] ? e.desde : null)} → ${sitioDe(viaje, e.fin)}`; }
+    function pintarViaje() {
+      const v = viaje;
+      if (!v) return;
+      const n = v.etapas.length, t = Viaje.totales(v.etapas), faltan = v.previstos && v.previstos < v.dias;
+      $('v-estado').textContent = v.error || (v.calculando ? n ? `Calculando las etapas… ${n} de ${v.previstos}` : 'Buscando dónde dormir cada noche…' : v.acabado ? '' : 'Lo has parado a medias.');
+      $('v-estado').classList.toggle('error', !!v.error);
+      $('v-parar').hidden = !v.calculando;
+      $('v-seguir').hidden = v.calculando || v.acabado || !!v.sinArreglo;
+      $('v-seguir').textContent = n ? 'Seguir calculando' : 'Volver a probar';
+      $('v-otra').hidden = v.calculando || !(v.planes && v.planes.length > 1);
+      $('v-acabado').hidden = !v.acabado;
+      $('v-total').textContent = n ? `${v.acabado ? 'En total' : 'De momento'}: ${dist(t.distancia)}, ${Math.round(t.subida)} m de subida y ${dist(t.carretera)} de carretera.` : '';
+      const avisos = [], largas = v.etapas.map((e, i) => [e, i + 1]).filter(([e]) => Viaje.mide(e.ruta, v.limite) > v.limite.valor * 1.1).map(x => x[1]);
+      const lista = l => (l.length === 1 ? 'el día ' : 'los días ') + l.join(', ').replace(/, (\d+)$/, ' y $1');
+      if (faltan) avisos.push(`Desde aquí me salen ${v.previstos} días sin repetir zona, no ${v.dias}. Con menos ${v.limite.tipo === 'km' ? 'kilómetros' : 'horas'} al día salen más.`);
+      if (largas.length) avisos.push(`Más de ${alDia(v.limite)} ${lista(largas)}: no he encontrado dónde parar antes.`);
+      const sin = v.etapas.map((e, i) => e.fin && !e.fin[4] ? i + 1 : 0).filter(Boolean);
+      if (sin.length) avisos.push(`No consta dónde dormir al acabar ${lista(sin)}.`);
+      const frio = v.etapas.map((e, i) => nieve(e, Viaje.dia(v.fecha, i)) ? i + 1 : 0).filter(Boolean);
+      if (frio.length) avisos.push(`Posible nieve o hielo ${lista(frio)}: en esas fechas pasas por encima de 1.500 m. Mira el tiempo y el parte de nieve antes de salir.`);
+      $('v-avisos').replaceChildren(...avisos.map(x => crear('li', { textContent: x })));
+      $('v-etapas').replaceChildren(...v.etapas.map((e, i) => {
+        const r = e.ruta, ver = crear('button', { type: 'button', textContent: 'Ver etapa' });
+        ver.setAttribute('aria-label', `Ver la etapa del día ${i + 1}`);
+        ver.addEventListener('click', () => verEtapa(i));
+        const li = crear('li', { id: 'v-dia-' + (i + 1) }, crear('div', { className: 'v-linea' }, crear('span', { className: 'v-num', textContent: `Día ${i + 1} · ${enFecha(Viaje.dia(v.fecha, i))}` }), ver),
+          crear('strong', { textContent: camino(e) }),
+          crear('small', { textContent: `${Ruta.tiempoTexto(r.segundos)} · ${dist(r.distancia)} · ${Math.round(r.subida)} m de subida · ${dist(r.carretera)} de carretera · dificultad ${Vuelta.dificultad(r, v.modo).nombre.toLowerCase()}` }));
+        li.querySelector('.v-num').style.setProperty('--color', COLORES[i % 2]);
+        if (e.fin) li.append(crear('details', {}, crear('summary', { textContent: e.fin[4] ? `Dónde dormir (${e.fin[4]})` : 'No consta dónde dormir' }), dormirEn.camas(e.fin)));
+        return li;
+      }));
+      $('v-nota').textContent = v.guardado ? 'Guardado en este aparato, en "Mis rutas".' : '';
+      $('v-guardar').hidden = !('caches' in window) || !!v.guardado;
+      dibujarViaje();
+    }
+    function dibujarViaje() {
+      const v = viaje;
+      capaViaje.clearLayers();
+      if (!v || !cuerpo.contains('viaje')) return;
+      const pin = (p, texto, clase, abre) => L.marker(p, { keyboard: false, title: texto, icon: L.divIcon({ className: 'pin ' + clase, html: `<span><b>${texto}</b></span>`, iconSize: [36, 44], iconAnchor: [18, 43], popupAnchor: [0, -38] }) }).bindPopup(abre, { maxWidth: 260 }).addTo(capaViaje);
+      const ficha = i => () => {
+        const e = v.etapas[i], b = crear('button', { type: 'button', textContent: 'Ver etapa' });
+        b.addEventListener('click', () => verEtapa(i));
+        return crear('div', {}, crear('strong', { textContent: `Día ${i + 1}: ${camino(e)}` }), crear('p', { textContent: `${Ruta.tiempoTexto(e.ruta.segundos)} · ${dist(e.ruta.distancia)}` }), crear('div', { className: 'pt-usar' }, b));
+      };
+      v.etapas.forEach((e, i) => L.polyline(e.ruta.coords, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(capaViaje));
+      v.etapas.forEach((e, i) => L.polyline(e.ruta.coords, { color: COLORES[i % 2], weight: 5 }).bindPopup(ficha(i)).addTo(capaViaje));
+      v.etapas.forEach((e, i) => { if (e.fin) pin([e.fin[0], e.fin[1]], i + 1, 'pin-noche', () => crear('div', { className: 'pt-ficha' }, crear('strong', { textContent: `Noche ${i + 1}: ${e.fin[2]}` }), dormirEn.camas(e.fin))); });
+      pin(v.origen, 'A', '', () => crear('strong', { textContent: 'Salida y llegada' }));
+      if (v.etapas.length !== v.encuadradas) { v.encuadradas = v.etapas.length; if (v.etapas.length) encuadrarViaje(); }
+    }
+    const encuadrarViaje = () => mapa.invalidateSize({ animate: false }).fitBounds(L.latLngBounds(viaje.etapas.flatMap(e => [e.ruta.coords[0], ...e.ruta.coords.filter((_, k) => k % 20 === 0)]).concat([viaje.origen])), { paddingTopLeft: [30, 48], paddingBottomRight: [62, 86], animate: false });
+
+    function verEtapa(i) {
+      const v = viaje, e = v.etapas[i], r = e.ruta, sitio = (p, t) => ({ p: [p[0], p[1]], texto: t });
+      if (v.calculando) v.control.abort();
+      mapa.closePopup();
+      mirando = i;
+      const titulo = `Día ${i + 1}: ${camino(e)}`;
+      $('fecha').value = Viaje.dia(v.fecha, i);
+      abrir({ titulo, origen: 'etapa', ruta: r, envio: { modo: v.modo, titulo, nivel: 3, forma: 'puntos', metros: r.distancia, guia: Enlace.guia(r.coords),
+        puntos: [sitio(e.desde, e.desde[2] || v.texto), ...(e.via ? [sitio(e.via, e.via[2])] : []), sitio(e.fin || v.origen, e.fin ? e.fin[2] : v.texto)] } });
+      cuerpo.add('etapa');
+      $('be-texto').textContent = `Día ${i + 1} de ${v.etapas.length} · ${enFecha(Viaje.dia(v.fecha, i))}`;
+      $('be-antes').disabled = !i;
+      $('be-luego').disabled = i >= v.etapas.length - 1;
+      document.querySelector('.panel').scrollTop = 0;
+    }
+    function volverViaje() {
+      const v = viaje;
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+      abierta = null;
+      for (const p of [...puntos, ...guardados]) if (p.m) p.m.remove();
+      guardados = []; puntos = [{ id: 'A' }];
+      ponerModo(v.modo); ponerTipo(true);
+      colocar(puntos[0], ...v.origen, v.texto);
+      $('fecha').value = v.fecha;
+      activar(null);
+      reiniciar();
+      v.encuadradas = -1;
+      pantalla('viaje');
+      pintarViaje();
+      const li = mirando !== null && $('v-dia-' + (mirando + 1));
+      if (li) li.scrollIntoView({ block: 'center' });
+    }
+
+    // ---------- Guardar y descargar ----------
+    const direccionViaje = (id, que) => new URL(`viaje-guardado/${id}/${que}`, location.href.split(/[?#]/)[0]).href;
+    async function leerViajes() {
+      if (!('caches' in window)) return;
+      const c = await caches.open(VIAJES), claves = (await c.keys()).filter(k => k.url.endsWith('/resumen'));
+      viajes = (await Promise.all(claves.map(k => c.match(k).then(r => r.json()).catch(() => null)))).filter(Boolean).sort((a, b) => b.id - a.id);
+      $('t-viajes').hidden = !viajes.length;
+      $('l-viajes').replaceChildren(...viajes.map(x => {
+        const ver = crear('button', { type: 'button', className: 'principal', textContent: 'Ver' }), borrar = crear('button', { type: 'button', textContent: 'Borrar' });
+        ver.setAttribute('aria-label', 'Ver ' + x.titulo); borrar.setAttribute('aria-label', 'Borrar ' + x.titulo);
+        ver.addEventListener('click', () => abrirViaje(x.id));
+        borrar.addEventListener('click', async () => {
+          if (!borrar.dataset.seguro) { borrar.dataset.seguro = 1; borrar.textContent = '¿Seguro?'; setTimeout(() => { delete borrar.dataset.seguro; borrar.textContent = 'Borrar'; }, 4000); return; }
+          for (const q of ['resumen', 'todo']) await c.delete(direccionViaje(x.id, q));
+          if (viaje && viaje.guardado === x.id) { viaje.guardado = null; pintarViaje(); }
+          leerViajes();
+        });
+        return crear('li', {}, crear('strong', { textContent: x.titulo }), crear('small', { textContent: x.detalle }), crear('div', { className: 'g-botones' }, ver, borrar));
+      }));
+    }
+    const tituloViaje = v => `${Viaje.cuantosDias(v.etapas.length)} ${v.modo === 'bici' ? 'en bici' : 'a pie'}${v.texto ? ' desde ' + v.texto : ''}`;
+    async function guardarViaje() {
+      const v = viaje;
+      if (!$('instalar').hidden) { $('instalar').open = true; $('instalar').scrollIntoView({ block: 'start' }); return; } // iPhone fuera del icono
+      const id = Date.now(), { dias, limite: l, modo: m, origen, texto, fecha, previstos } = v, json = x => new Response(JSON.stringify(x), { headers: { 'Content-Type': 'application/json' } });
+      // Lo que se vuelve a calcular al mirarla no se guarda.
+      const etapas = v.etapas.map(({ ruta: { analisis, sitios, ...ruta }, desde, fin, via }) => ({ ruta, desde, fin, via }));
+      try {
+        navigator.storage?.persist?.().catch(() => {});
+        const c = await caches.open(VIAJES);
+        await c.put(direccionViaje(id, 'todo'), json({ dias, limite: l, modo: m, origen, texto, fecha, previstos, etapas }));
+        await c.put(direccionViaje(id, 'resumen'), json({ id, titulo: tituloViaje(v), detalle: `${dist(Viaje.totales(v.etapas).distancia)} · sale el ${enFecha(fecha, { day: 'numeric', month: 'long', year: 'numeric' })}` }));
+        v.guardado = id;
+        pintarViaje();
+        await leerViajes();
+      } catch { $('v-nota').textContent = 'No he podido guardarlo. Puede que no quede sitio en este aparato.'; }
+    }
+    async function abrirViaje(id) {
+      try {
+        const v = await (await (await caches.open(VIAJES)).match(direccionViaje(id, 'todo'))).json();
+        if (viaje && viaje.control) viaje.control.abort();
+        viaje = { ...v, guardado: id, acabado: true, tanda: 0, planes: null };
+        Object.assign(pasos, { dias: v.dias, medida: v.limite.tipo }); pasos[v.limite.tipo][v.modo] = v.limite.valor;
+        mirando = null;
+        $('guardadas').open = false;
+        volverViaje();
+      } catch { estado('No he podido abrir ese viaje.', true); }
+    }
+    async function descargarViaje() {
+      const v = viaje, nombre = tituloViaje(v), trozos = v.etapas.map((e, i) => Ruta.gpx(e.ruta, `Día ${i + 1}: ${camino(e)}`, e.fin ? [{ p: e.fin, nombre: `Noche ${i + 1}: ${e.fin[2]}` }] : [], v.modo));
+      const saca = (t, x) => (t.match(new RegExp(`<${x}[ >][\\s\\S]*?</${x}>`, 'g')) || []).join('\n');
+      const texto = trozos[0].slice(0, trozos[0].indexOf('<metadata>')) + saca(trozos[0], 'metadata').replace(/<name>.*?<\/name>/, `<name>${nombre.replace(/[<>&]/g, '')}</name>`) + '\n' + trozos.map(t => saca(t, 'wpt')).join('\n') + '\n' + trozos.map(t => saca(t, 'trk')).join('\n') + '\n</gpx>\n';
+      entregar(new File([texto], nombre.normalize('NFD').replace(/[^\w -]/g, '').replace(/[ -]+/g, '-').toLowerCase() + '.gpx', { type: 'application/gpx+xml' }));
+    }
+
+    $('v-parar').addEventListener('click', () => { viaje.control.abort(); viaje.calculando = false; pintarViaje(); });
+    $('v-seguir').addEventListener('click', () => seguirViaje(viaje));
+    $('v-otra').addEventListener('click', () => lanzarViaje(viaje));
+    $('v-guardar').addEventListener('click', guardarViaje);
+    $('v-gpx').addEventListener('click', descargarViaje);
+    $('e-volver-viaje').addEventListener('click', volverViaje);
+    $('be-volver').addEventListener('click', volverViaje);
+    $('be-antes').addEventListener('click', () => verEtapa(mirando - 1));
+    $('be-luego').addEventListener('click', () => verEtapa(mirando + 1));
+    leerViajes().catch(() => {});
+
 
     cuerpo.add('todo');
     marcarEntrada();
