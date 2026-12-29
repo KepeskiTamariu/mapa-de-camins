@@ -202,13 +202,14 @@
         try { datos = JSON.parse(texto); } catch { /* BRouter manda los errores como texto */ }
         if (r.ok && datos && datos.features) return { ruta: Ruta.interpretar(circular ? Vuelta.recortar(datos) : datos, m) };
         // Un 500 vacío es que el servicio ya ha borrado nuestras reglas: se envían otra vez.
-        fallo = Ruta.explicarError(r.status === 500 && !texto.trim() ? 'profile' : texto);
+        // 403, 429 y 503: el servicio, que es compartido, no admite más peticiones ahora.
+        fallo = Ruta.explicarError(r.status === 500 && !texto.trim() ? 'profile' : [403, 429, 503].includes(r.status) ? 'watchdog' : texto);
         if (fallo.tipo === 'sin-camino' || fallo.tipo === 'sin-ruta') return { fallo };
         if (fallo.tipo === 'perfil') recordar(m, null);
       } catch (e) {
         if (signal.aborted) return {};
         fallo = e.name === 'TimeoutError' ? Ruta.explicarError('timeout')
-          : { texto: 'No he podido conectar con el servicio de rutas. Comprueba tu conexión y vuelve a probar.' };
+          : { texto: 'No he podido conectar con el servicio de rutas: puede que esté saturado o que no tengas conexión. Espera un minuto y vuelve a probar.' };
       }
     }
     return { fallo };

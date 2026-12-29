@@ -366,7 +366,6 @@ const Guia = app => {
   $('guardar-solo').addEventListener('click', () => pulsarGuardar(false));
   $('cancelar-guardar').addEventListener('click', () => guardando && guardando.control.abort());
   $('seguir-actual').addEventListener('click', () => { const d = app.actual(), r = d && rutas.find(x => x.id === Seguir.clave(d.coords, d.modo)); if (r) empezar(r); });
-  $('instalar').hidden = !puede || !faltaIcono;
 
   const conexion = () => {
     $('sin-red').hidden = navigator.onLine;

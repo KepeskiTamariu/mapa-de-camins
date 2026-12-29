@@ -67,10 +67,27 @@
   <button id="v-otra" class="ancho" type="button" hidden>Buscar otro viaje distinto</button>
   <p class="nota">Los alojamientos salen de OpenStreetMap: puede faltar alguno, o estar cerrado o lleno. Llama antes de salir. Los tiempos son sin pausas.</p>
 </section>
-  <details id="instalar" class="caja" hidden><summary>Usar las rutas sin cobertura en el iPhone</summary>
-    <p>Primero hay que poner esta web en la pantalla de inicio, una sola vez:</p>
-    <ol><li>Pulsa Compartir en Safari (el cuadrado con una flecha hacia arriba; puede estar dentro del botón de los tres puntos).</li><li>Baja y elige "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, y busca y guarda allí tus rutas.</li></ol>
-    <p class="nota">Lo que se guarda desde el icono no aparece en Safari, ni al revés. Para pasar una ruta de aquí al icono, pulsa "Copiar enlace" en la ruta y pégalo allí, en "Mis rutas".</p>
+  <details id="instalar" class="caja" hidden><summary>Instalar en el móvil como una app</summary>
+    <p>Es gratis, no pasa por ninguna tienda y no hay que registrarse. Solo funciona en Cataluña.</p>
+    <p id="i-ordenador" hidden>Abre esta misma dirección en el móvil y sigue estos pasos:</p>
+    <div id="i-android">
+      <div id="i-dentro" hidden>
+        <p>Estás viendo la web dentro de otra aplicación, y desde aquí no se puede instalar. Ábrela primero en Chrome:</p>
+        <a id="i-abrir" class="i-boton">Abrir en Chrome</a>
+      </div>
+      <button id="i-poner" class="principal" type="button" hidden>Instalar en este móvil</button>
+      <div id="i-pasos"><p><strong>En Android</strong></p>
+        <ol id="i-chrome" hidden><li>Pulsa los tres puntos (⋮) de arriba a la derecha.</li><li>Elige "Instalar aplicación" o "Añadir a pantalla de inicio", y luego "Instalar".</li><li>Abre la web desde el icono nuevo, "Camins".</li></ol>
+        <ol id="i-samsung" hidden><li>Pulsa el menú del navegador (las tres rayas).</li><li>Elige "Añadir página a" y luego "Pantalla de inicio".</li><li>Abre la web desde el icono nuevo, "Camins".</li></ol>
+        <ol id="i-firefox" hidden><li>Pulsa los tres puntos (⋮).</li><li>Elige "Instalar" o "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, "Camins".</li></ol>
+        <p class="nota">¿No sale esa opción? Si has llegado desde WhatsApp u otra aplicación, busca en ese mismo menú "Abrir en Chrome" y repite los pasos allí.</p>
+      </div>
+      <p id="i-lista" role="status" hidden>Se está instalando. En unos segundos verás el icono "Camins" con tus demás aplicaciones: ábrela desde ahí.</p>
+    </div>
+    <div id="i-iphone"><p><strong>En iPhone</strong></p>
+      <ol><li>Pulsa Compartir en Safari (el cuadrado con una flecha hacia arriba; puede estar dentro del botón de los tres puntos).</li><li>Baja y elige "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, y busca y guarda allí tus rutas.</li></ol>
+      <p class="nota">Hace falta para guardar rutas y usarlas sin cobertura. Lo que se guarda desde el icono no aparece en Safari, ni al revés. Para pasar una ruta de aquí al icono, pulsa "Copiar enlace" en la ruta y pégalo allí, en "Mis rutas".</p>
+    </div>
   </details>
   <details id="guardadas" class="caja"><summary id="t-guardadas">Mis rutas</summary>
     <p id="sin-guardadas" class="nota">Aquí aparecerán las rutas que guardes.</p>
@@ -254,6 +271,7 @@
 <script>/*POSICION*/</script>
 <script>/*VIAJE*/</script>
 <script>/*DORMIR*/</script>
+<script>/*INSTALAR*/</script>
 <script>/*GUIA*/</script>
 <script>/*APP*/</script>
 </body>

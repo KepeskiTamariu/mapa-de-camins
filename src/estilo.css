@@ -287,3 +287,5 @@ body:not(.con-ruta) #e-volver { display: none; }
 #etapas summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
 .guiando .no-guia { display: none; }
 .cama span { width: 24px; height: 24px; background: #20262e; }
+.i-boton { display: grid; place-items: center; min-height: 48px; margin: 8px 0 12px; border-radius: 8px; background: var(--azul); color: #fff; font-weight: 650; text-decoration: none; }
+#i-poner { margin-bottom: 12px; min-height: 48px; }

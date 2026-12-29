@@ -964,6 +964,8 @@ body:not(.con-ruta) #e-volver { display: none; }
 #etapas summary small { display: block; color: var(--suave); font-weight: 400; font-size: 14px; }
 .guiando .no-guia { display: none; }
 .cama span { width: 24px; height: 24px; background: #20262e; }
+.i-boton { display: grid; place-items: center; min-height: 48px; margin: 8px 0 12px; border-radius: 8px; background: var(--azul); color: #fff; font-weight: 650; text-decoration: none; }
+#i-poner { margin-bottom: 12px; min-height: 48px; }
 </style>
 </head>
 <body>
@@ -1017,10 +1019,27 @@ body:not(.con-ruta) #e-volver { display: none; }
   <button id="v-otra" class="ancho" type="button" hidden>Buscar otro viaje distinto</button>
   <p class="nota">Los alojamientos salen de OpenStreetMap: puede faltar alguno, o estar cerrado o lleno. Llama antes de salir. Los tiempos son sin pausas.</p>
 </section>
-  <details id="instalar" class="caja" hidden><summary>Usar las rutas sin cobertura en el iPhone</summary>
-    <p>Primero hay que poner esta web en la pantalla de inicio, una sola vez:</p>
-    <ol><li>Pulsa Compartir en Safari (el cuadrado con una flecha hacia arriba; puede estar dentro del botón de los tres puntos).</li><li>Baja y elige "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, y busca y guarda allí tus rutas.</li></ol>
-    <p class="nota">Lo que se guarda desde el icono no aparece en Safari, ni al revés. Para pasar una ruta de aquí al icono, pulsa "Copiar enlace" en la ruta y pégalo allí, en "Mis rutas".</p>
+  <details id="instalar" class="caja" hidden><summary>Instalar en el móvil como una app</summary>
+    <p>Es gratis, no pasa por ninguna tienda y no hay que registrarse. Solo funciona en Cataluña.</p>
+    <p id="i-ordenador" hidden>Abre esta misma dirección en el móvil y sigue estos pasos:</p>
+    <div id="i-android">
+      <div id="i-dentro" hidden>
+        <p>Estás viendo la web dentro de otra aplicación, y desde aquí no se puede instalar. Ábrela primero en Chrome:</p>
+        <a id="i-abrir" class="i-boton">Abrir en Chrome</a>
+      </div>
+      <button id="i-poner" class="principal" type="button" hidden>Instalar en este móvil</button>
+      <div id="i-pasos"><p><strong>En Android</strong></p>
+        <ol id="i-chrome" hidden><li>Pulsa los tres puntos (⋮) de arriba a la derecha.</li><li>Elige "Instalar aplicación" o "Añadir a pantalla de inicio", y luego "Instalar".</li><li>Abre la web desde el icono nuevo, "Camins".</li></ol>
+        <ol id="i-samsung" hidden><li>Pulsa el menú del navegador (las tres rayas).</li><li>Elige "Añadir página a" y luego "Pantalla de inicio".</li><li>Abre la web desde el icono nuevo, "Camins".</li></ol>
+        <ol id="i-firefox" hidden><li>Pulsa los tres puntos (⋮).</li><li>Elige "Instalar" o "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, "Camins".</li></ol>
+        <p class="nota">¿No sale esa opción? Si has llegado desde WhatsApp u otra aplicación, busca en ese mismo menú "Abrir en Chrome" y repite los pasos allí.</p>
+      </div>
+      <p id="i-lista" role="status" hidden>Se está instalando. En unos segundos verás el icono "Camins" con tus demás aplicaciones: ábrela desde ahí.</p>
+    </div>
+    <div id="i-iphone"><p><strong>En iPhone</strong></p>
+      <ol><li>Pulsa Compartir en Safari (el cuadrado con una flecha hacia arriba; puede estar dentro del botón de los tres puntos).</li><li>Baja y elige "Añadir a pantalla de inicio".</li><li>Abre la web desde el icono nuevo, y busca y guarda allí tus rutas.</li></ol>
+      <p class="nota">Hace falta para guardar rutas y usarlas sin cobertura. Lo que se guarda desde el icono no aparece en Safari, ni al revés. Para pasar una ruta de aquí al icono, pulsa "Copiar enlace" en la ruta y pégalo allí, en "Mis rutas".</p>
+    </div>
   </details>
   <details id="guardadas" class="caja"><summary id="t-guardadas">Mis rutas</summary>
     <p id="sin-guardadas" class="nota">Aquí aparecerán las rutas que guardes.</p>
@@ -3842,6 +3861,51 @@ function Dormir({ mapa, actual, modo, tiempo, situar, alCargar }) {
   };
 }
 </script>
+<script>// Poner la web en el móvil como una app. Con "?instalar" en la dirección, las instrucciones salen abiertas: es el enlace para enviar.
+const Instalar = (() => {
+  const $ = id => document.getElementById(id), ua = navigator.userAgent;
+  const iphone = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  const puesta = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const pedida = new URLSearchParams(location.search).has('instalar');
+  // Navegador metido dentro de otra app (Facebook, Instagram...): desde ahí no se puede instalar.
+  const dentro = android && /; wv\)/.test(ua);
+  const navegador = /SamsungBrowser/.test(ua) ? 'samsung' : /Firefox/.test(ua) ? 'firefox' : 'chrome';
+  let oferta = null;
+
+  if (location.protocol === 'file:' || puesta || !(iphone || android || pedida)) return;
+  $('instalar').hidden = false;
+  if (pedida) $('instalar').open = true;
+  $('i-iphone').hidden = android;
+  $('i-android').hidden = iphone;
+  $('i-ordenador').hidden = iphone || android;
+  $('i-dentro').hidden = !dentro;
+  $('i-pasos').hidden = dentro;
+  $('i-' + navegador).hidden = false;
+  $('i-abrir').href = `intent://${location.host}${location.pathname}?instalar#Intent;scheme=https;package=com.android.chrome;end`;
+
+  if (!android) return;
+  // Chrome avisa cuando ya deja instalar (tras tocar la web y medio minuto en ella). Hasta entonces valen los pasos a mano.
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    oferta = e;
+    $('i-poner').hidden = false;
+    $('i-pasos').hidden = true;
+  });
+  $('i-poner').addEventListener('click', async () => {
+    if (!oferta) return;
+    const o = oferta;
+    oferta = null;
+    $('i-poner').hidden = true;
+    o.prompt();
+    // Si dice que no, vuelven a verse los pasos.
+    if ((await o.userChoice).outcome !== 'accepted') $('i-pasos').hidden = false;
+  });
+  addEventListener('appinstalled', () => {
+    $('i-poner').hidden = $('i-pasos').hidden = true;
+    $('i-lista').hidden = false;
+  });
+})();
+</script>
 <script>// Guardar rutas en el aparato y seguirlas sin cobertura. "app" trae lo que hace falta de la pantalla principal.
 const Guia = app => {
   const $ = id => document.getElementById(id), { mapa, colores } = app;
@@ -4210,7 +4274,6 @@ const Guia = app => {
   $('guardar-solo').addEventListener('click', () => pulsarGuardar(false));
   $('cancelar-guardar').addEventListener('click', () => guardando && guardando.control.abort());
   $('seguir-actual').addEventListener('click', () => { const d = app.actual(), r = d && rutas.find(x => x.id === Seguir.clave(d.coords, d.modo)); if (r) empezar(r); });
-  $('instalar').hidden = !puede || !faltaIcono;
 
   const conexion = () => {
     $('sin-red').hidden = navigator.onLine;
@@ -4439,13 +4502,14 @@ const Guia = app => {
         try { datos = JSON.parse(texto); } catch { /* BRouter manda los errores como texto */ }
         if (r.ok && datos && datos.features) return { ruta: Ruta.interpretar(circular ? Vuelta.recortar(datos) : datos, m) };
         // Un 500 vacío es que el servicio ya ha borrado nuestras reglas: se envían otra vez.
-        fallo = Ruta.explicarError(r.status === 500 && !texto.trim() ? 'profile' : texto);
+        // 403, 429 y 503: el servicio, que es compartido, no admite más peticiones ahora.
+        fallo = Ruta.explicarError(r.status === 500 && !texto.trim() ? 'profile' : [403, 429, 503].includes(r.status) ? 'watchdog' : texto);
         if (fallo.tipo === 'sin-camino' || fallo.tipo === 'sin-ruta') return { fallo };
         if (fallo.tipo === 'perfil') recordar(m, null);
       } catch (e) {
         if (signal.aborted) return {};
         fallo = e.name === 'TimeoutError' ? Ruta.explicarError('timeout')
-          : { texto: 'No he podido conectar con el servicio de rutas. Comprueba tu conexión y vuelve a probar.' };
+          : { texto: 'No he podido conectar con el servicio de rutas: puede que esté saturado o que no tengas conexión. Espera un minuto y vuelve a probar.' };
       }
     }
     return { fallo };

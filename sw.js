@@ -1,6 +1,6 @@
 // Hace que la web se abra sin cobertura y enseña los mapas guardados. No guarda nada por su cuenta salvo la propia web.
 const WEB = 'web-v1', MAPAS = 'mapas-v1';
-const PIEZAS = ['./', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
+const PIEZAS = ['./', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png', 'icono-192-redondo.png', 'icono-512-redondo.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   await (await caches.open(WEB)).addAll(PIEZAS.map(p => new Request(p, { cache: 'reload' })));

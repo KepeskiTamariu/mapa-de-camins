@@ -10,6 +10,7 @@ Web para planificar rutas a pie y en bici por Cataluña con la mínima carretera
 - Se pueden guardar rutas con nombre, enviarlas con un enlace y descargarlas en GPX (`src/enlace.js`). El recorrido va en el propio enlace, detrás de "#": no se guarda en ningún servidor.
 - Con una ruta hecha, el mapa se puede ampliar a toda la pantalla, y desde "Iconos" se elige qué se dibuja encima: agua y refugios, nombres de senderos y paradas.
 - Se abre para ir de A a B. "Ruta circular" abre una pantalla propia con tres preguntas (tiempo, salida, a pie o en bici), que se puede cerrar (`src/circular.js`).
+- Se puede instalar en Android y iPhone como una app (`src/instalar.js`). La dirección acabada en `?instalar` abre las instrucciones.
 - Las rutas son orientativas: compruébalas antes de salir.
 - `node construir.js` genera `index.html` a partir de `src/`. Pruebas: `node --test test/ruta.test.js`.
 
