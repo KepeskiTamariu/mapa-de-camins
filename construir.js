@@ -9,3 +9,16 @@ const piezas = {
 const html = leer('src/index.html').replace(/\/\*([A-Z_]+)\*\//g, (t, n) => piezas[n] ?? t);
 fs.writeFileSync(path.join(__dirname, 'index.html'), html);
 console.log('index.html', html.length);
+
+// Entrada más sencilla, en prueba: sale aparte, en sencilla.html, y no cambia index.html.
+// Para descartarla: borrar sencilla.html, la carpeta prueba-entrada y este trozo.
+const cambia = (texto, busca, pon) => { if (texto.split(busca).length !== 2) throw new Error('No encuentro una sola vez: ' + busca); return texto.replace(busca, () => pon); };
+const ANCLA = "  addEventListener('hashchange', abrirDireccion);";
+piezas.APP = seguro(cambia(leer('src/app.js'), ANCLA, leer('prueba-entrada/entrada.js') + ANCLA));
+piezas.ESTILO += '\n' + leer('prueba-entrada/entrada.css');
+let sencilla = cambia(leer('src/index.html'), '  <details id="instalar"', leer('prueba-entrada/entrada.html') + '  <details id="instalar"');
+sencilla = cambia(sencilla, '<title>Mapa de camins</title>', '<title>Mapa de camins (entrada en prueba)</title>\n<meta name="robots" content="noindex">');
+sencilla = cambia(sencilla, '  <div class="pie">', '  <div class="pie">\n    <p>Esta entrada está en prueba. <a href="./">Ir a la web de siempre</a></p>');
+sencilla = sencilla.replace(/\/\*([A-Z_]+)\*\//g, (t, n) => piezas[n] ?? t);
+fs.writeFileSync(path.join(__dirname, 'sencilla.html'), sencilla);
+console.log('sencilla.html', sencilla.length);
