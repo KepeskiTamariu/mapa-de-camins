@@ -1,8 +1,8 @@
-"""Saca de OpenStreetMap los sitios donde acabar una etapa y dormir: python3 generar.py cataluna.osm.pbf sitios.json
+"""Saca de OpenStreetMap los sitios donde acabar una etapa y dormir: python3 generar.py cataluna.osm.pbf sitios.json camas.json
 
 Cada sitio: [latitud, longitud, nombre, poblacion, cuantos, alojamientos].
 poblacion: 0 = alojamiento aislado, 1 = pueblo, 2 = villa o ciudad. cuantos = alojamientos que constan (0 en un pueblo sin ninguno).
-Cada alojamiento: [clase, nombre, latitud, longitud, datos], como mucho TOPE por sitio.
+Cada alojamiento: [clase, nombre, latitud, longitud, datos], como mucho TOPE por sitio. En camas.json van todos, para el mapa.
 Clases (las mismas que en src/viaje.js): 0 refugio guardado, 1 refugio libre, 2 albergue, 3 camping, 4 casa rural o pensión, 5 hotel.
 """
 import collections, json, math, re, sys
@@ -77,7 +77,7 @@ def dentro(lat, lon, anillo):
     return si
 
 
-def main(entrada, salida):
+def main(entrada, salida, todas):
     fuera, huecos = cataluna(entrada)
     camas, pueblos = [], []
     lector = osmium.FileProcessor(entrada).with_locations().with_filter(osmium.filter.KeyFilter('tourism', 'amenity', 'place'))
@@ -112,6 +112,8 @@ def main(entrada, salida):
         vistos[k].append(p)
         buenas.append(p)
 
+    aqui = lambda lat, lon: any(dentro(lat, lon, a) for a in fuera) and not any(dentro(lat, lon, a) for a in huecos)
+    buenas = [p for p in buenas if aqui(p[2], p[3])]
     centros, sueltas = Rejilla(), Rejilla()
     for p in pueblos:
         centros.pon(p[0], p[1], p)
@@ -135,7 +137,7 @@ def main(entrada, salida):
     for lat, lon, nombre, tipo, caserio, l in pueblos + aislados:
         if not l and caserio:
             continue  # un caserío donde no consta dónde dormir no sirve de final de etapa
-        if not any(dentro(lat, lon, a) for a in fuera) or any(dentro(lat, lon, a) for a in huecos):
+        if not aqui(lat, lon):
             continue
         # Se enseñan pocos y variados: primero lo sencillo, y de cada clase lo más céntrico.
         por = collections.defaultdict(list)
@@ -151,6 +153,8 @@ def main(entrada, salida):
     out.sort(key=lambda p: (p[0], p[1]))
     with open(salida, 'w', encoding='utf-8') as f:
         json.dump({'fecha': fecha, 'sitios': out}, f, ensure_ascii=False, separators=(',', ':'))
+    with open(todas, 'w', encoding='utf-8') as f:
+        json.dump({'fecha': fecha, 'camas': sorted((c if c[4] else c[:4] for c in buenas), key=lambda c: (c[2], c[3]))}, f, ensure_ascii=False, separators=(',', ':'))
     print(f'{len(out)} sitios; {len(buenas)} alojamientos {dict(sorted(collections.Counter(c[0] for c in buenas).items()))}; pueblos sin ninguno: {sum(not s[4] for s in out)}; aislados: {len(aislados)}; fecha {fecha}')
 
 

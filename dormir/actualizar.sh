@@ -3,7 +3,7 @@
 set -euo pipefail
 aqui=$(cd "$(dirname "$0")" && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 curl -fsSL --retry 6 --retry-delay 60 --retry-all-errors --connect-timeout 30 --max-time 900 -o "$tmp/cat.osm.pbf" https://download.geofabrik.de/europe/spain/cataluna-latest.osm.pbf
-python3 "$aqui/generar.py" "$tmp/cat.osm.pbf" "$tmp/sitios.json"
+python3 "$aqui/generar.py" "$tmp/cat.osm.pbf" "$tmp/sitios.json" "$tmp/camas.json"
 # Se exige un mínimo y no perder más de una quinta parte.
 python3 - "$tmp/sitios.json" "$aqui/sitios.json" <<'P'
 import json, os, sys
@@ -14,4 +14,4 @@ n = cuenta(sys.argv[1]); antes = cuenta(sys.argv[2]) if os.path.exists(sys.argv[
 if min(n) < 300 or any(a < b * 0.8 for a, b in zip(n, antes)):
     sys.exit(f'Faltan sitios: {n}, antes {antes}. No se cambia nada.')
 P
-cp "$tmp/sitios.json" "$aqui/sitios.json"
+cp "$tmp/sitios.json" "$tmp/camas.json" "$aqui/"
