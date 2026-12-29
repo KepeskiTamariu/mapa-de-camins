@@ -160,6 +160,50 @@
       $('v-guardar').hidden = !('caches' in window) || !!v.guardado;
       dibujarViaje();
     }
+    // ---------- Iconos del viaje ----------
+    // Agua y nombres empiezan escondidos: de un viaje largo salen cientos y taparían las etapas. Se recuerda en el aparato.
+    const capaIconos = L.layerGroup(), ICONOS = { agua: false, nombres: false, dias: true };
+    let vez = 0;
+    const casillas = () => Object.keys(ICONOS).filter(k => $('ver-' + k).checked);
+    function iconosViaje(si) {
+      if (si === !!iconosPropios) return;
+      vez++;
+      capaIconos.clearLayers();
+      decirIconos('');
+      if (!si) { iconosPropios = null; capaIconos.remove(); cuerpo.remove('con-viaje'); return iconosElegidos(); }
+      cuerpo.remove('sin-agua', 'sin-nombres', 'sin-dias');
+      for (const k in ICONOS) { let v = null; try { v = localStorage.getItem('viaje-' + k); } catch { /* lo de siempre */ } $('ver-' + k).checked = v ? v === '1' : ICONOS[k]; }
+      capaIconos.addTo(mapa);
+      iconosPropios = () => { for (const k in ICONOS) try { localStorage.setItem('viaje-' + k, $('ver-' + k).checked ? '1' : '0'); } catch { /* vale para esta vez */ } dibujarViaje(); };
+    }
+    const decirIconos = t => { $('aviso-viaje').textContent = t; $('aviso-viaje').hidden = !t; };
+    async function pintarIconos() {
+      const v = viaje, yo = ++vez, ver = casillas(), agua = ver.includes('agua'), nombres = ver.includes('nombres'), sirve = () => yo === vez && viaje === v && !!iconosPropios;
+      if (!agua && !nombres) { capaIconos.clearLayers(); return decirIconos(''); }
+      const etapas = v.etapas.slice(), faltan = etapas.filter(e => agua && !e.ruta.servicios || nombres && !e.ruta.senderos);
+      let mal = false;
+      if (faltan.length) decirIconos('Cargando los iconos…');
+      for (const { ruta } of faltan) {
+        const r = await Promise.allSettled([agua && fuentes.deRuta(ruta), nombres && senales.deRuta(ruta, v.modo)]);
+        mal ||= r.some(x => x.status === 'rejected');
+        await dormir(0); // para no dejar parado el mapa en los viajes largos
+        if (!sirve()) return;
+      }
+      decirIconos(mal ? 'No he podido cargar todos los iconos. Desmarca y marca la casilla para volver a probar.' : '');
+      // De lejos se taparían unos a otros: se enseñan los que caben, y más al acercar el mapa.
+      capaIconos.clearLayers();
+      const puestos = [], cabe = (p, x, y) => { const q = mapa.latLngToLayerPoint(p); if (puestos.some(w => Math.abs(w.x - q.x) < (w.a + x) / 2 && Math.abs(w.y - q.y) < (w.b + y) / 2)) return false; puestos.push({ x: q.x, y: q.y, a: x, b: y }); return true; };
+      if (nombres) for (const { ruta } of etapas) if (ruta.senderos) { const g = L.layerGroup(); senales.rotulos(ruta, g); g.eachLayer(m => { if (cabe(m.getLatLng(), 120, 26)) m.addTo(capaIconos); }); }
+      if (agua) {
+        const todos = etapas.flatMap(({ ruta: { servicios: s } }) => s ? [...s.refugios, ...s.agua].map(x => x.punto) : []);
+        for (const p of [3, 4, 0, 5, 1, 2].flatMap(c => todos.filter(q => q[0] === c))) if (cabe([p[1], p[2]], 28, 28))
+          L.marker([p[1], p[2]], { title: Servicios.nombre(p), alt: Servicios.nombre(p), zIndexOffset: -1000, icon: fuentes.icono(p) }).bindPopup(() => fuentes.ficha(p), { maxWidth: 260 }).addTo(capaIconos);
+      }
+    }
+    mapa.on('zoomend', () => { if (iconosPropios && viaje) pintarIconos(); });
+    const enVistaRuta = enVista;
+    enVista = () => cuerpo.contains('viaje') ? { coords: viaje.etapas.flatMap(e => e.ruta.coords), encajar: encuadrarViaje } : enVistaRuta();
+
     function dibujarViaje() {
       const v = viaje;
       capaViaje.clearLayers();
@@ -172,8 +216,10 @@
       };
       v.etapas.forEach((e, i) => L.polyline(e.ruta.coords, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(capaViaje));
       v.etapas.forEach((e, i) => L.polyline(e.ruta.coords, { color: COLORES[i % 2], weight: 5 }).bindPopup(ficha(i)).addTo(capaViaje));
-      v.etapas.forEach((e, i) => { if (e.fin) pin([e.fin[0], e.fin[1]], i + 1, 'pin-noche', () => crear('div', { className: 'pt-ficha' }, crear('strong', { textContent: `Noche ${i + 1}: ${e.fin[2]}` }), dormirEn.camas(e.fin))); });
+      cuerpo.toggle('con-viaje', !!v.etapas.length);
+      if ($('ver-dias').checked) v.etapas.forEach((e, i) => { if (e.fin) pin([e.fin[0], e.fin[1]], i + 1, 'pin-noche', () => crear('div', { className: 'pt-ficha' }, crear('strong', { textContent: `Noche ${i + 1}: ${e.fin[2]}` }), dormirEn.camas(e.fin))); });
       pin(v.origen, 'A', '', () => crear('strong', { textContent: 'Salida y llegada' }));
+      pintarIconos();
       if (v.etapas.length !== v.encuadradas) { v.encuadradas = v.etapas.length; if (v.etapas.length) encuadrarViaje(); }
     }
     const encuadrarViaje = () => mapa.invalidateSize({ animate: false }).fitBounds(L.latLngBounds(viaje.etapas.flatMap(e => [e.ruta.coords[0], ...e.ruta.coords.filter((_, k) => k % 20 === 0)]).concat([viaje.origen])), { paddingTopLeft: [30, 48], paddingBottomRight: [62, 86], animate: false });

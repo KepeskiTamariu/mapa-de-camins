@@ -756,7 +756,7 @@ button:disabled { opacity: .5; cursor: wait; }
 .foto[aria-pressed=true] { background: var(--tinta); color: #fff; }
 .foto { box-shadow: 0 1px 5px #0005; font-weight: 600; border: 0; }
 .foto[aria-expanded=true] { background: var(--tinta); color: #fff; }
-body:not(.con-ruta) #ampliar, .guiando #ampliar, .guiando .solo-plan, body:not(.con-ruta):not(.guiando) .solo-ruta { display: none; }
+body:not(.con-ruta, .con-viaje) #ampliar, .guiando #ampliar, .guiando .solo-plan, body:not(.con-ruta, .con-viaje):not(.guiando) .solo-ruta { display: none; }
 .zona-mapa { container-type: size; }
 .menu-iconos { flex: 0 1 290px; max-height: max(100px, calc(100cqh - 150px)); overflow-y: auto; margin-right: calc(100% - 290px); padding: 4px 12px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px #0005; }
 .menu-iconos label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
@@ -942,7 +942,6 @@ body:not(.con-ruta) #e-volver { display: none; }
 .viaje .viaje-caja { display: block; }
 .viaje .panel > :not(#sin-red, #resumen, #viaje, #instalar[open]) { display: none; }
 .viaje .resumen { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.viaje .solo-ruta { display: none; }
 .todo.etapa .barra-etapa { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 14px; font-weight: 650; }
 .barra-etapa > button { flex: none; color: var(--azul); font-weight: 650; }
 .etapa .panel > :is(.cabeza, #guardadas, .modos, #puntos, #anadir, .acciones, #ayuda, #instalar:not([open])), .etapa #otras-opciones { display: none; }
@@ -1175,7 +1174,7 @@ body:not(.con-ruta) #e-volver { display: none; }
   <div id="g-grafico" class="p-grafico" aria-hidden="true"></div>
   <p class="nota">Deja la web abierta y la pantalla encendida: apagada, no recibe tu posición. Gasta batería.</p>
 </section>
-<div class="zona-mapa"><div id="mapa"></div><div class="mandos"><div class="m-avisos"><p id="aviso-posicion" class="aviso-paradas" role="status" hidden></p><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><p id="aviso-fuentes" class="aviso-paradas" role="status" hidden></p></div><div id="menu-iconos" class="menu-iconos" role="group" aria-label="Qué iconos ver en el mapa" hidden>
+<div class="zona-mapa"><div id="mapa"></div><div class="mandos"><div class="m-avisos"><p id="aviso-posicion" class="aviso-paradas" role="status" hidden></p><p id="aviso-paradas" class="aviso-paradas" role="status" hidden></p><p id="aviso-viaje" class="aviso-paradas" role="status" hidden></p><p id="aviso-fuentes" class="aviso-paradas" role="status" hidden></p></div><div id="menu-iconos" class="menu-iconos" role="group" aria-label="Qué iconos ver en el mapa" hidden>
   <label class="solo-ruta"><input id="ver-agua" type="checkbox" checked>Agua y refugios en la ruta</label>
   <label class="solo-ruta"><input id="ver-nombres" type="checkbox" checked>Nombres de senderos (GR, PR…)</label>
   <label class="solo-ruta"><input id="ver-dias" type="checkbox" checked>Dónde acabar cada día</label>
@@ -4593,21 +4592,24 @@ const Guia = app => {
   }
 
   // ---------- Mapa completo e iconos ----------
+  // Lo que se está mirando y cómo encajarlo; un viaje de varios días pone lo suyo.
+  let enVista = () => ({ coords: dibujada && dibujada.coords, encajar: () => encuadre(dibujada.coords) });
   let altura = 0; // por dónde iba la lista de resultados, para volver al mismo sitio
   function ampliar(si) {
     const clases = document.body.classList, panel = document.querySelector('.panel');
     if (clases.contains('mapa-completo') === si) return;
     // Si se veía la ruta entera, se vuelve a encajar en el nuevo tamaño; si se había acercado el mapa, se respeta.
-    const entera = dibujada && mapa.getBounds().contains(L.latLngBounds(dibujada.coords));
+    const { coords, encajar } = enVista(), entera = coords && mapa.getBounds().contains(L.latLngBounds(coords));
     if (si) altura = panel.scrollTop;
     clases.toggle('mapa-completo', si);
-    $('ampliar').textContent = si ? 'Ver resultados' : 'Ampliar mapa';
+    $('ampliar').textContent = si ? 'Minimizar' : 'Ampliar mapa';
     if (!si) panel.scrollTop = altura;
     mapa.invalidateSize({ animate: false });
-    if (entera) encuadre(dibujada.coords);
+    if (entera) encajar();
   }
   function menuIconos(si) { $('menu-iconos').hidden = !si; $('iconos').setAttribute('aria-expanded', String(si)); }
   // Esconder un tipo de icono solo cambia lo que se dibuja: las listas y los avisos siguen igual. Se recuerda en el aparato.
+  let iconosPropios = null; // en un viaje las casillas mandan sobre sus propias capas y no tocan lo elegido para las rutas
   function verIcono(cual, si) {
     $('ver-' + cual).checked = si;
     document.body.classList.toggle('sin-' + cual, !si);
@@ -5119,13 +5121,18 @@ const Guia = app => {
   $('iconos').addEventListener('click', () => menuIconos($('menu-iconos').hidden));
   mapa.on('popupopen', () => menuIconos(false));
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('menu-iconos').hidden) menuIconos(false); else ampliar(false); });
-  for (const cual of ['agua', 'nombres', 'dias']) {
-    let oculto = false;
-    try { oculto = !!localStorage.getItem('sin-' + cual); } catch { /* se ven */ }
-    verIcono(cual, !oculto);
-    $('ver-' + cual).addEventListener('change', e => { verIcono(cual, e.target.checked); if (cual === 'agua' && !e.target.checked) fuentes.mostrar(false); });
+  function iconosElegidos() {
+    for (const cual of ['agua', 'nombres', 'dias']) {
+      let oculto = false;
+      try { oculto = !!localStorage.getItem('sin-' + cual); } catch { /* se ven */ }
+      verIcono(cual, !oculto);
+    }
   }
-  $('fuentes').addEventListener('change', e => { if (e.target.checked) verIcono('agua', true); });
+  iconosElegidos();
+  for (const cual of ['agua', 'nombres', 'dias']) {
+    $('ver-' + cual).addEventListener('change', e => { if (iconosPropios) return iconosPropios(); verIcono(cual, e.target.checked); if (cual === 'agua' && !e.target.checked) fuentes.mostrar(false); });
+  }
+  $('fuentes').addEventListener('change', e => { if (e.target.checked && !iconosPropios) verIcono('agua', true); });
   for (const v of ['carretera', 'confianza', 'agua', 'desnivel']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
     for (const p of puntos) if (p.m) p.m.remove();
@@ -5266,6 +5273,7 @@ const Guia = app => {
         avisar('');
       } else $('anadir').before($('puntos'));
       if (cual === 'viaje') { if (salida().m) salida().m.remove(); capaViaje.addTo(mapa); } else capaViaje.remove();
+      iconosViaje(cual === 'viaje');
       ordenar(cual !== 'todo');
       if (cual !== antes) document.querySelector('.panel').scrollTop = 0;
       pintarPuntos();
@@ -5514,6 +5522,50 @@ const Guia = app => {
       $('v-guardar').hidden = !('caches' in window) || !!v.guardado;
       dibujarViaje();
     }
+    // ---------- Iconos del viaje ----------
+    // Agua y nombres empiezan escondidos: de un viaje largo salen cientos y taparían las etapas. Se recuerda en el aparato.
+    const capaIconos = L.layerGroup(), ICONOS = { agua: false, nombres: false, dias: true };
+    let vez = 0;
+    const casillas = () => Object.keys(ICONOS).filter(k => $('ver-' + k).checked);
+    function iconosViaje(si) {
+      if (si === !!iconosPropios) return;
+      vez++;
+      capaIconos.clearLayers();
+      decirIconos('');
+      if (!si) { iconosPropios = null; capaIconos.remove(); cuerpo.remove('con-viaje'); return iconosElegidos(); }
+      cuerpo.remove('sin-agua', 'sin-nombres', 'sin-dias');
+      for (const k in ICONOS) { let v = null; try { v = localStorage.getItem('viaje-' + k); } catch { /* lo de siempre */ } $('ver-' + k).checked = v ? v === '1' : ICONOS[k]; }
+      capaIconos.addTo(mapa);
+      iconosPropios = () => { for (const k in ICONOS) try { localStorage.setItem('viaje-' + k, $('ver-' + k).checked ? '1' : '0'); } catch { /* vale para esta vez */ } dibujarViaje(); };
+    }
+    const decirIconos = t => { $('aviso-viaje').textContent = t; $('aviso-viaje').hidden = !t; };
+    async function pintarIconos() {
+      const v = viaje, yo = ++vez, ver = casillas(), agua = ver.includes('agua'), nombres = ver.includes('nombres'), sirve = () => yo === vez && viaje === v && !!iconosPropios;
+      if (!agua && !nombres) { capaIconos.clearLayers(); return decirIconos(''); }
+      const etapas = v.etapas.slice(), faltan = etapas.filter(e => agua && !e.ruta.servicios || nombres && !e.ruta.senderos);
+      let mal = false;
+      if (faltan.length) decirIconos('Cargando los iconos…');
+      for (const { ruta } of faltan) {
+        const r = await Promise.allSettled([agua && fuentes.deRuta(ruta), nombres && senales.deRuta(ruta, v.modo)]);
+        mal ||= r.some(x => x.status === 'rejected');
+        await dormir(0); // para no dejar parado el mapa en los viajes largos
+        if (!sirve()) return;
+      }
+      decirIconos(mal ? 'No he podido cargar todos los iconos. Desmarca y marca la casilla para volver a probar.' : '');
+      // De lejos se taparían unos a otros: se enseñan los que caben, y más al acercar el mapa.
+      capaIconos.clearLayers();
+      const puestos = [], cabe = (p, x, y) => { const q = mapa.latLngToLayerPoint(p); if (puestos.some(w => Math.abs(w.x - q.x) < (w.a + x) / 2 && Math.abs(w.y - q.y) < (w.b + y) / 2)) return false; puestos.push({ x: q.x, y: q.y, a: x, b: y }); return true; };
+      if (nombres) for (const { ruta } of etapas) if (ruta.senderos) { const g = L.layerGroup(); senales.rotulos(ruta, g); g.eachLayer(m => { if (cabe(m.getLatLng(), 120, 26)) m.addTo(capaIconos); }); }
+      if (agua) {
+        const todos = etapas.flatMap(({ ruta: { servicios: s } }) => s ? [...s.refugios, ...s.agua].map(x => x.punto) : []);
+        for (const p of [3, 4, 0, 5, 1, 2].flatMap(c => todos.filter(q => q[0] === c))) if (cabe([p[1], p[2]], 28, 28))
+          L.marker([p[1], p[2]], { title: Servicios.nombre(p), alt: Servicios.nombre(p), zIndexOffset: -1000, icon: fuentes.icono(p) }).bindPopup(() => fuentes.ficha(p), { maxWidth: 260 }).addTo(capaIconos);
+      }
+    }
+    mapa.on('zoomend', () => { if (iconosPropios && viaje) pintarIconos(); });
+    const enVistaRuta = enVista;
+    enVista = () => cuerpo.contains('viaje') ? { coords: viaje.etapas.flatMap(e => e.ruta.coords), encajar: encuadrarViaje } : enVistaRuta();
+
     function dibujarViaje() {
       const v = viaje;
       capaViaje.clearLayers();
@@ -5526,8 +5578,10 @@ const Guia = app => {
       };
       v.etapas.forEach((e, i) => L.polyline(e.ruta.coords, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(capaViaje));
       v.etapas.forEach((e, i) => L.polyline(e.ruta.coords, { color: COLORES[i % 2], weight: 5 }).bindPopup(ficha(i)).addTo(capaViaje));
-      v.etapas.forEach((e, i) => { if (e.fin) pin([e.fin[0], e.fin[1]], i + 1, 'pin-noche', () => crear('div', { className: 'pt-ficha' }, crear('strong', { textContent: `Noche ${i + 1}: ${e.fin[2]}` }), dormirEn.camas(e.fin))); });
+      cuerpo.toggle('con-viaje', !!v.etapas.length);
+      if ($('ver-dias').checked) v.etapas.forEach((e, i) => { if (e.fin) pin([e.fin[0], e.fin[1]], i + 1, 'pin-noche', () => crear('div', { className: 'pt-ficha' }, crear('strong', { textContent: `Noche ${i + 1}: ${e.fin[2]}` }), dormirEn.camas(e.fin))); });
       pin(v.origen, 'A', '', () => crear('strong', { textContent: 'Salida y llegada' }));
+      pintarIconos();
       if (v.etapas.length !== v.encuadradas) { v.encuadradas = v.etapas.length; if (v.etapas.length) encuadrarViaje(); }
     }
     const encuadrarViaje = () => mapa.invalidateSize({ animate: false }).fitBounds(L.latLngBounds(viaje.etapas.flatMap(e => [e.ruta.coords[0], ...e.ruta.coords.filter((_, k) => k % 20 === 0)]).concat([viaje.origen])), { paddingTopLeft: [30, 48], paddingBottomRight: [62, 86], animate: false });

@@ -53,6 +53,7 @@
         avisar('');
       } else $('anadir').before($('puntos'));
       if (cual === 'viaje') { if (salida().m) salida().m.remove(); capaViaje.addTo(mapa); } else capaViaje.remove();
+      iconosViaje(cual === 'viaje');
       ordenar(cual !== 'todo');
       if (cual !== antes) document.querySelector('.panel').scrollTop = 0;
       pintarPuntos();

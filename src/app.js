@@ -425,21 +425,24 @@
   }
 
   // ---------- Mapa completo e iconos ----------
+  // Lo que se está mirando y cómo encajarlo; un viaje de varios días pone lo suyo.
+  let enVista = () => ({ coords: dibujada && dibujada.coords, encajar: () => encuadre(dibujada.coords) });
   let altura = 0; // por dónde iba la lista de resultados, para volver al mismo sitio
   function ampliar(si) {
     const clases = document.body.classList, panel = document.querySelector('.panel');
     if (clases.contains('mapa-completo') === si) return;
     // Si se veía la ruta entera, se vuelve a encajar en el nuevo tamaño; si se había acercado el mapa, se respeta.
-    const entera = dibujada && mapa.getBounds().contains(L.latLngBounds(dibujada.coords));
+    const { coords, encajar } = enVista(), entera = coords && mapa.getBounds().contains(L.latLngBounds(coords));
     if (si) altura = panel.scrollTop;
     clases.toggle('mapa-completo', si);
-    $('ampliar').textContent = si ? 'Ver resultados' : 'Ampliar mapa';
+    $('ampliar').textContent = si ? 'Minimizar' : 'Ampliar mapa';
     if (!si) panel.scrollTop = altura;
     mapa.invalidateSize({ animate: false });
-    if (entera) encuadre(dibujada.coords);
+    if (entera) encajar();
   }
   function menuIconos(si) { $('menu-iconos').hidden = !si; $('iconos').setAttribute('aria-expanded', String(si)); }
   // Esconder un tipo de icono solo cambia lo que se dibuja: las listas y los avisos siguen igual. Se recuerda en el aparato.
+  let iconosPropios = null; // en un viaje las casillas mandan sobre sus propias capas y no tocan lo elegido para las rutas
   function verIcono(cual, si) {
     $('ver-' + cual).checked = si;
     document.body.classList.toggle('sin-' + cual, !si);
@@ -951,13 +954,18 @@
   $('iconos').addEventListener('click', () => menuIconos($('menu-iconos').hidden));
   mapa.on('popupopen', () => menuIconos(false));
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('menu-iconos').hidden) menuIconos(false); else ampliar(false); });
-  for (const cual of ['agua', 'nombres', 'dias']) {
-    let oculto = false;
-    try { oculto = !!localStorage.getItem('sin-' + cual); } catch { /* se ven */ }
-    verIcono(cual, !oculto);
-    $('ver-' + cual).addEventListener('change', e => { verIcono(cual, e.target.checked); if (cual === 'agua' && !e.target.checked) fuentes.mostrar(false); });
+  function iconosElegidos() {
+    for (const cual of ['agua', 'nombres', 'dias']) {
+      let oculto = false;
+      try { oculto = !!localStorage.getItem('sin-' + cual); } catch { /* se ven */ }
+      verIcono(cual, !oculto);
+    }
   }
-  $('fuentes').addEventListener('change', e => { if (e.target.checked) verIcono('agua', true); });
+  iconosElegidos();
+  for (const cual of ['agua', 'nombres', 'dias']) {
+    $('ver-' + cual).addEventListener('change', e => { if (iconosPropios) return iconosPropios(); verIcono(cual, e.target.checked); if (cual === 'agua' && !e.target.checked) fuentes.mostrar(false); });
+  }
+  $('fuentes').addEventListener('change', e => { if (e.target.checked && !iconosPropios) verIcono('agua', true); });
   for (const v of ['carretera', 'confianza', 'agua', 'desnivel']) $('vista-' + v).addEventListener('click', () => { vista = v; ponerVista(); });
   $('borrar').addEventListener('click', () => {
     for (const p of puntos) if (p.m) p.m.remove();
