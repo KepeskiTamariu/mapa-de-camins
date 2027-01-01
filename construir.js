@@ -8,6 +8,24 @@ const piezas = {
 };
 // La pantalla de rutas circulares va dentro de app.js: usa sus variables.
 piezas.APP = piezas.APP.replace('/*CIRCULAR*/', () => seguro(leer('src/circular.js').replace('/*VIAJES*/', () => leer('src/viajes.js'))));
-const html = leer('src/index.html').replace(/\/\*([A-Z_]+)\*\//g, (t, n) => piezas[n] ?? t);
+const montar = () => leer('src/index.html').replace(/\/\*([A-Z_]+)\*\//g, (t, n) => piezas[n] ?? t);
+const html = montar();
 fs.writeFileSync(path.join(__dirname, 'index.html'), html);
 console.log('index.html', html.length);
+
+// movil.html: la misma web, pero las rutas las calcula el propio aparato. En prueba; index.html no cambia.
+const cambiar = (t, a, b) => { if (t.split(a).length !== 2) throw new Error('No encuentro una sola vez: ' + a); return t.replace(a, () => b); };
+piezas.APP = [
+  ['if (idPerfil[m]) return;', 'if (MotorMovil.vale() || idPerfil[m]) return;'],
+  ['await fetch(`${BROUTER}?', 'await MotorMovil.pedir(`${BROUTER}?'],
+  ['AbortSignal.timeout(60000)]) });', 'AbortSignal.timeout(MotorMovil.vale() ? 240000 : 60000)]) }, m);'],
+  ['await dormir(700);', 'await dormir(MotorMovil.vale() ? 0 : 700);'],
+  ['await dormir(500);', 'await dormir(MotorMovil.vale() ? 0 : 500);']
+].reduce((t, [a, b]) => cambiar(t, a, b), piezas.APP);
+piezas.APP = seguro(leer('src/motor-movil.js')) + piezas.APP;
+let movil = montar();
+movil = cambiar(movil, '<link rel="manifest" href="manifest.webmanifest">\n', '<meta name="robots" content="noindex">\n');
+movil = cambiar(movil, '<title>Mapa de camins</title>', '<title>Mapa de camins (prueba)</title>');
+movil = cambiar(movil, '  <p id="sin-red"', '  <p class="nota" style="margin:0 0 12px;padding:8px 12px;background:#fffaea;border-left:4px solid #d9a400"><strong>Versión de prueba.</strong> <span id="motor-estado" role="status"></span></p>\n  <p id="sin-red"');
+fs.writeFileSync(path.join(__dirname, 'movil.html'), movil);
+console.log('movil.html', movil.length);

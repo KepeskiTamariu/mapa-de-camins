@@ -1,0 +1,4 @@
+- `motor.wasm`: BRouter (https://github.com/abrensch/brouter), licencia MIT, © Arndt Brenschede y colaboradores, compilado con TeaVM. Con cambios: lectura por trozos, sin hilos y una función sin recursión.
+- `rt.js`: TeaVM 0.14.1 (https://teavm.org), licencia Apache 2.0.
+- `lookups.dat`: BRouter.
+- `../caminos/`: caminos © colaboradores de OpenStreetMap (ODbL) preparados por BRouter (archivo E0_N40.rd5 del 29-12-2026), recortados a Cataluña y alrededores. `preparar.py` los rehace.

@@ -15,3 +15,6 @@ Web para planificar rutas a pie y en bici por Cataluña con la mínima carretera
 - `node construir.js` genera `index.html` a partir de `src/`. Pruebas: `node --test test/ruta.test.js`.
 
 Datos: mapa © ICGC (CC BY) · caminos, senderos señalizados, fuentes y refugios © colaboradores de OpenStreetMap (ODbL) · zonas inundables © MITECO (CC BY) · rutas: BRouter · horarios: Generalitat de Catalunya, Renfe (CC BY) y FGC · visor: Leaflet.
+
+## Prueba: calcular en el propio aparato
+`movil.html` es la misma web, pero las rutas las calcula el aparato de quien la usa (`src/motor-movil.js`, `motor/`) con los caminos de `caminos/`, que baja por zonas. Licencias en `motor/LICENCIAS.md`.
